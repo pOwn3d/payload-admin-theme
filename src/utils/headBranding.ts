@@ -7,8 +7,14 @@
  * is unmounted and remounted by those same navigations.
  */
 
-/** Holds the href a link had before the plugin changed it; empty if we created the link. */
-const ORIGINAL_HREF = 'data-admin-theme-original-href'
+/** Marks the links the plugin has changed or created. */
+const MARKER = 'data-admin-theme-icon'
+
+/**
+ * The href each marked link had before; empty if we created the link. Kept out
+ * of the DOM so that nothing read from the page is ever written back into it.
+ */
+const originalHrefs = new WeakMap<HTMLLinkElement, string>()
 
 let faviconUrl = ''
 let brandName = ''
@@ -18,11 +24,11 @@ let observer: MutationObserver | null = null
 
 function paintFavicon(): void {
   if (!faviconUrl) {
-    document.querySelectorAll<HTMLLinkElement>(`link[${ORIGINAL_HREF}]`).forEach((link) => {
-      const original = link.getAttribute(ORIGINAL_HREF)
-      if (!original) return link.remove()
-      link.setAttribute('href', original)
-      link.removeAttribute(ORIGINAL_HREF)
+    document.querySelectorAll<HTMLLinkElement>(`link[${MARKER}]`).forEach((link) => {
+      const original = originalHrefs.get(link)
+      if (original === '') return link.remove()
+      if (original !== undefined) link.setAttribute('href', original)
+      link.removeAttribute(MARKER)
     })
     return
   }
@@ -32,7 +38,8 @@ function paintFavicon(): void {
   if (links.length === 0) {
     const link = document.createElement('link')
     link.rel = 'icon'
-    link.setAttribute(ORIGINAL_HREF, '')
+    link.setAttribute(MARKER, '')
+    originalHrefs.set(link, '')
     link.setAttribute('href', faviconUrl)
     document.head.appendChild(link)
     return
@@ -41,7 +48,10 @@ function paintFavicon(): void {
   links.forEach((link) => {
     const href = link.getAttribute('href') ?? ''
     if (href === faviconUrl) return
-    if (!link.hasAttribute(ORIGINAL_HREF)) link.setAttribute(ORIGINAL_HREF, href)
+    if (!link.hasAttribute(MARKER)) {
+      originalHrefs.set(link, href)
+      link.setAttribute(MARKER, '')
+    }
     link.setAttribute('href', faviconUrl)
   })
 }
