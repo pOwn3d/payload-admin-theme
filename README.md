@@ -314,8 +314,9 @@ adminThemePlugin({
 
 The plugin writes a single `<style id="admin-theme-variables">` element into `<head>` on the pages of
 the panel once logged in. It is not on the login page when that page is loaded: only the login
-settings, the logo and "Hide Payload Branding" act there. Every selector below exists in the stylesheets shipped by `@payloadcms/ui` / `@payloadcms/next`
-3.90 to 3.95.
+settings, the logo and "Hide Payload Branding" act there. Every selector below exists in what
+`@payloadcms/ui` / `@payloadcms/next` 3.90 to 3.95 ship: in the admin stylesheet, except the two
+`.graphic-*` classes, which are only set in the markup of Payload's logo and icon.
 
 | Setting | Target | Declarations |
 |---------|--------|--------------|

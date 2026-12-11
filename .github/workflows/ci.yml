@@ -38,7 +38,6 @@ jobs:
         run: pnpm test
 
       - name: Build
+        # Also checks the published artifacts (scripts/check-build-artifacts.mjs and
+        # verify-dist-imports.mjs).
         run: pnpm build
-
-      - name: Verify published artifacts
-        run: pnpm run --if-present verify:dist

@@ -64,6 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Development
 
 - Built and tested against Payload 3.95, Next.js 16.5 and Vitest 4.1.12.
+- Tests render the injected stylesheet, logo and icon, and look every class and custom property the
+  plugin writes up in the installed Payload.
+- CI and publishing no longer have a step that ran a script that did not exist; `pnpm build` already
+  checks the published files.
 - The pnpm overrides are gone, except one that keeps `dompurify`, a transitive of the admin UI, on a
   patched version. None of this reaches a consumer.
 

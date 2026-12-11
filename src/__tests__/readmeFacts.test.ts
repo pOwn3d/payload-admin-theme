@@ -55,6 +55,13 @@ describe('what the theme reaches', () => {
   })
 })
 
+describe('where the targeted classes come from', () => {
+  it('does not place the logo and icon classes in a stylesheet', () => {
+    // payloadStyles.test.ts looks them up: they are in Payload's markup only.
+    expect(flat(section('What Gets Repainted'))).toMatch(/`\.graphic-\*` [^.]*markup/i)
+  })
+})
+
 describe('Uninstall — removing the data', () => {
   const uninstall = section('Uninstall')
 

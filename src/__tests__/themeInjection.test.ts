@@ -99,6 +99,34 @@ describe('internal navigation', () => {
   })
 })
 
+describe('what the stylesheet carries', () => {
+  it('applies the radius to the three sizes Payload uses', async () => {
+    stored = { preset: 'custom', borderRadius: 12 }
+    await mount()
+
+    expect(css()).toContain('--style-radius-s: 12px')
+    expect(css()).toContain('--style-radius-m: 14px')
+    expect(css()).toContain('--style-radius-l: 16px')
+  })
+
+  it('lets a preset win over the color fields', async () => {
+    stored = { preset: 'blue-professional', primaryColor: '#b91c1c', sidebarColor: '#ffffff' }
+    await mount()
+
+    expect(css()).toContain('--bg-color: #2563EB')
+    expect(css()).toContain('background-color: #1E293B')
+    expect(css()).not.toContain('#b91c1c')
+  })
+
+  it('appends the custom CSS after its own rules, so that it can override them', async () => {
+    const custom = '.nav { letter-spacing: 1px; }'
+    stored = { preset: 'custom', primaryColor: '#b91c1c', customCSS: custom }
+    await mount()
+
+    expect(css()!.indexOf(custom)).toBeGreaterThan(css()!.indexOf('--bg-color'))
+  })
+})
+
 describe('favicon', () => {
   it('replaces every icon link, not only the first', async () => {
     payloadIcon('/payload-light.png')

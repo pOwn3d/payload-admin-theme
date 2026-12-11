@@ -83,6 +83,20 @@ describe('while the global is being read', () => {
   })
 })
 
+describe.each([
+  ['AdminBranding', AdminBranding],
+  ['AdminIcon', AdminIcon],
+])('%s with a logo', (_name, Component) => {
+  it('draws that image, named after the brand', async () => {
+    const host = await render(Component, { brandName: 'Acme', logoUrl: '/acme.svg' })
+    const image = host.querySelector('img')
+
+    expect(image?.getAttribute('src')).toBe('/acme.svg')
+    expect(image?.getAttribute('alt')).toBe('Acme')
+    expect(host.querySelector('svg')).toBeNull()
+  })
+})
+
 describe('with a brand name and no logo', () => {
   it('writes the name as the logo and its initial as the icon', async () => {
     expect((await render(AdminBranding, { brandName: 'acme' })).textContent).toBe('acme')
