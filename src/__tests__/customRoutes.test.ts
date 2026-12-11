@@ -11,7 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const config = vi.hoisted(() => ({ routes: { admin: '/admin', api: '/api' }, provided: true }))
 
 // `useConfig` answers `undefined` when no ConfigProvider is above the component.
-vi.mock('@payloadcms/ui', () => ({ useConfig: () => (config.provided ? { config } : undefined) }))
+vi.mock('@payloadcms/ui', () => ({
+  useConfig: () => (config.provided ? { config } : undefined),
+  useDocumentEvents: () => ({ mostRecentUpdate: null }),
+}))
 
 const { AdminBranding, AdminIcon } = await import('../components/AdminBranding.js')
 const { ThemeInjectorClient } = await import('../components/ThemeProvider.js')

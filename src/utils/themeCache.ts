@@ -86,7 +86,7 @@ export function fetchTheme(
   if (pending) return pending
 
   const url = formatAdminURL({ apiRoute, path: `/globals/${slug}` })
-  const promise = fetch(url, { credentials: 'include' })
+  const promise: Promise<AdminThemeData | null> = fetch(url, { credentials: 'include' })
     .then((r) => {
       if (r.ok) return r.json()
       throw new Error(`HTTP ${r.status}`)
@@ -94,6 +94,8 @@ export function fetchTheme(
     .then((data: AdminThemeData) => {
       // Hand the answer to the current caller, but do not memoise a document
       // that came back stripped: the next caller may well be authenticated.
+      // Same for one requested before an invalidation: it predates the save.
+      if (cachePromises.get(key) !== promise) return data
       if (scope === 'full' && isTruncatedThemeResponse(data)) {
         cachePromises.delete(key) // Allow a real read once a session exists
         return data

@@ -103,13 +103,17 @@ export function generateThemeCSS(values: ThemeValues, options: ThemeCSSOptions =
     rootVars.push(`--style-radius-l: ${values.borderRadius + 4}px`)
   }
 
+  // Payload paints this one red through the very properties written below; it
+  // has to stay that way. `:where` keeps the specificity of the rules unchanged.
+  const keep = ':not(:where(.api-key__revoke-button))'
+
   if (values.primaryColor) {
     const primary = values.primaryColor
     const primaryHover = darken(primary, 0.12)
     const onPrimary = readableTextColor(primary)
 
     rules.push(
-      `${prefix}.btn--style-primary:not(.btn--disabled) {\n` +
+      `${prefix}.btn--style-primary:not(.btn--disabled)${keep} {\n` +
         `  --bg-color: ${primary};\n` +
         `  --hover-bg: ${primaryHover};\n` +
         `  --color: ${onPrimary};\n` +
@@ -117,7 +121,7 @@ export function generateThemeCSS(values: ThemeValues, options: ThemeCSSOptions =
         `}`,
     )
     rules.push(
-      `${prefix}.btn--style-secondary:not(.btn--disabled) {\n` +
+      `${prefix}.btn--style-secondary:not(.btn--disabled)${keep} {\n` +
         `  --color: ${primary};\n` +
         `  --btn-border: 1px solid ${primary};\n` +
         `  --hover-color: ${primaryHover};\n` +

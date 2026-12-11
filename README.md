@@ -229,7 +229,7 @@ same two layers on top of its role check.
 | `sidebarColor` | text (hex) | Sidebar background, text and hover state |
 | `borderRadius` | number (0–50) | `--style-radius-s/m/l` |
 | `logoUrl` | text (URL) | Admin logo and icon, when the plugin owns `admin.components.graphics`. Left empty, the logo falls back to `brandName` as text while the icon renders nothing |
-| `faviconUrl` | text (URL) | `href` of `link[rel="icon"]` |
+| `faviconUrl` | text (URL) | `href` of every `link[rel="icon"]` |
 | `loginTitle`, `loginSubtitle`, `loginLogoUrl` | text (collapsible **Login Page**) | Rendered above the login form; nothing is added when all three are empty |
 | `darkMode.primaryColor`, `.accentColor`, `.sidebarColor` | group **Dark Mode Overrides** | Same rules, scoped to `[data-theme="dark"]` |
 | `hidePayloadBranding` | checkbox | Hides `.graphic-logo` and `.graphic-icon` |
@@ -238,11 +238,12 @@ same two layers on top of its role check.
 URL fields only accept a value starting with `/`, `https://` or `data:image/`. Color fields only
 accept `#RGB` or `#RRGGBB`.
 
-The theme is fetched once per full page load and kept in a module-level cache for the rest of that
-browsing session, so soft navigations reuse it: changes saved in the global appear after a hard
-reload. When that request fails — network error, or a `read` rule that denies the logged-in user —
+The theme is fetched once per full page load and kept in a module-level cache, so navigating inside
+the admin reuses it and keeps the stylesheet in place. Saving the global from the admin reads it again
+and applies it at once in that tab; other tabs and other users get it on their next page load. When that request fails — network error, or a `read` rule that denies the logged-in user —
 nothing is applied and the browser console carries `[admin-theme] Failed to fetch theme data:`; the
 failed request is dropped from the cache, so the next component mount retries it.
+The stylesheet is not removed on logout: it stays until the page is next loaded.
 
 That cache is keyed by slug **and by read scope**, because the login page and the themed admin do
 not get the same document back from the same URL. `AdminBranding` / `AdminIcon` ask for the
@@ -291,8 +292,8 @@ page. Every selector below exists in the stylesheets shipped by `@payloadcms/ui`
 
 | Setting | Target | Declarations |
 |---------|--------|--------------|
-| `primaryColor` | `.btn--style-primary:not(.btn--disabled)` | `--bg-color`, `--hover-bg` (12% darker), `--color`, `--hover-color` |
-| `primaryColor` | `.btn--style-secondary:not(.btn--disabled)` | `--color`, `--btn-border`, `--hover-color`, `--hover-btn-border` |
+| `primaryColor` | `.btn--style-primary:not(.btn--disabled)` * | `--bg-color`, `--hover-bg` (12% darker), `--color`, `--hover-color` |
+| `primaryColor` | `.btn--style-secondary:not(.btn--disabled)` * | `--color`, `--btn-border`, `--hover-color`, `--hover-btn-border` |
 | `accentColor` | `.nav__link-indicator` | `background-color` |
 | `accentColor` | `:focus-visible` | `outline-color` |
 | `sidebarColor` | `.nav`, `.nav .nav__scroll` | `background-color` plus a contrast-picked `color` |
@@ -301,8 +302,10 @@ page. Every selector below exists in the stylesheets shipped by `@payloadcms/ui`
 | `borderRadius` | `:root` | `--style-radius-s`, `-m` (+2px), `-l` (+4px) |
 | `hidePayloadBranding` | `.graphic-logo`, `.graphic-icon` | `display: none !important` |
 | `customCSS` | — | appended verbatim to the same stylesheet |
-| `faviconUrl` | — | sets `href` on `link[rel="icon"]` |
-| `brandName` | — | prepends `<brandName> — ` to `document.title` |
+| `faviconUrl` | — | sets `href` on every `link[rel~="icon"]`, again after each navigation |
+| `brandName` | — | prepends `<brandName> — ` to `document.title`, again after each navigation |
+
+\* Both also skip `.api-key__revoke-button`, which Payload paints red.
 
 The button rules are scoped with `:not(.btn--disabled)` on purpose. Payload encodes the disabled state
 through the same local custom properties, inside `@layer payload-default`; this stylesheet is

@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the language of the logged-in user instead of French first, a refused value is explained under the
   field, the field is disabled when the user may not write it, and the `#RGB` short form no longer
   shows a black swatch.
+- **The theme survives navigating inside the admin.** The stylesheet is no longer removed and
+  rebuilt on each page, every favicon link is replaced (not only the first one), and the favicon and
+  the brand name in the title are put back when Next.js rewrites them.
+- **Saving the global applies it at once** in the tab that saved it, without a reload.
+- **"Revoke API key" stays red.** The primary color no longer repaints that button.
 - **`scroll-behavior` and `overscroll-behavior` are accepted in Custom CSS.** The rule meant for the
   `behavior` property also rejected them.
 

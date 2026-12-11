@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { generateCSSVariables, generateThemeCSS } from '../utils/cssVariables.js'
 import { relativeLuminance } from '../utils/colorUtils.js'
@@ -204,5 +205,33 @@ describe('generateCSSVariables', () => {
 
   it('reste vide quand le theme n est pas configure', () => {
     expect(generateCSSVariables({})).toBe('')
+  })
+})
+
+describe('generateThemeCSS — Payload destructive buttons', () => {
+  /** Does any generated rule apply to a button carrying these classes? */
+  function repaints(css: string, classes: string): boolean {
+    const button = document.createElement('button')
+    button.className = classes
+    document.body.appendChild(button)
+    document.documentElement.setAttribute('data-theme', 'dark')
+    const selectors = [...css.matchAll(/^([^\s{}][^{}]*?)\s*\{/gm)].map((match) => match[1]!)
+    const hit = selectors.some((selector) => button.matches(selector))
+    button.remove()
+    return hit
+  }
+
+  const css = [
+    generateThemeCSS({ primaryColor: '#2563eb' }),
+    generateThemeCSS({ primaryColor: '#2563eb' }, { scope: '[data-theme="dark"]' }),
+  ].join('\n\n')
+
+  it('still repaints ordinary buttons', () => {
+    expect(repaints(css, 'btn btn--style-primary')).toBe(true)
+    expect(repaints(css, 'btn btn--style-secondary')).toBe(true)
+  })
+
+  it('leaves the red "Revoke API key" button alone', () => {
+    expect(repaints(css, 'btn btn--style-secondary api-key__revoke-button')).toBe(false)
   })
 })

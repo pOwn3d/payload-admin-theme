@@ -1,11 +1,11 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
-import { useConfig } from '@payloadcms/ui'
+import React, { useEffect } from 'react'
 import { AdminThemeErrorBoundary } from './ErrorBoundary.js'
 import { generateThemeCSS } from '../utils/cssVariables.js'
 import { getPresetColors } from '../utils/presets.js'
-import { fetchTheme } from '../utils/themeCache.js'
+import { applyHeadBranding } from '../utils/headBranding.js'
+import { useThemeData } from '../utils/useThemeData.js'
 import type { AdminThemeData } from '../types.js'
 
 /**
@@ -46,27 +46,10 @@ function resolveColors(theme: AdminThemeData) {
 const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
   globalSlug,
 }) => {
-  const [theme, setTheme] = useState<AdminThemeData | null>(null)
-  const apiRoute = useConfig()?.config?.routes?.api
-
-  useEffect(() => {
-    // The slug comes from clientProps when the plugin registers this component.
-    // The [data-admin-theme-slug] marker rendered by the RSC wrapper is the
-    // fallback for hosts that mount this component themselves.
-    let slug = globalSlug ?? 'admin-theme'
-    if (!globalSlug) {
-      const el = document.querySelector('[data-admin-theme-slug]')
-      const fromDom = el?.getAttribute('data-admin-theme-slug')
-      if (fromDom) slug = fromDom
-    }
-
-    // 'full' scope: this component only ever mounts inside an authenticated
-    // admin session (afterNavLinks), and it needs the fields the anonymous
-    // read is stripped of — customCSS, colors, borderRadius, faviconUrl.
-    fetchTheme(slug, 'full', apiRoute).then((data) => {
-      if (data) setTheme(data)
-    })
-  }, [globalSlug, apiRoute])
+  // 'full' scope: this component only ever mounts inside an authenticated
+  // admin session (afterNavLinks), and it needs the fields the anonymous
+  // read is stripped of — customCSS, colors, borderRadius, faviconUrl.
+  const theme = useThemeData(globalSlug, 'full')
 
   useEffect(() => {
     if (!theme) return
@@ -123,35 +106,12 @@ const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
       )
     }
 
-    // Update favicon if configured
-    if (theme.faviconUrl) {
-      let faviconLink = document.querySelector(
-        'link[rel="icon"]',
-      ) as HTMLLinkElement | null
-      if (!faviconLink) {
-        faviconLink = document.createElement('link')
-        faviconLink.rel = 'icon'
-        document.head.appendChild(faviconLink)
-      }
-      faviconLink.href = theme.faviconUrl
-    }
+    applyHeadBranding({ faviconUrl: theme.faviconUrl, brandName: theme.brandName })
 
-    // Update document title with brand name
-    if (theme.brandName) {
-      const currentTitle = document.title
-      // Only prepend if not already present
-      if (!currentTitle.includes(theme.brandName)) {
-        document.title = `${theme.brandName} — ${currentTitle}`
-      }
-    }
-
+    // The stylesheet stays when this component unmounts: navigating inside the
+    // admin remounts it, and removing the sheet left each new page unthemed
+    // until the next effect ran.
     styleEl.textContent = blocks.join('\n\n')
-
-    // Cleanup on unmount
-    return () => {
-      const el = document.getElementById(styleId)
-      if (el) el.remove()
-    }
   }, [theme])
 
   return null

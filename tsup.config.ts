@@ -47,6 +47,8 @@ const clientPassEntries = [
   'src/utils/cssVariables.ts',
   'src/utils/presets.ts',
   'src/utils/themeCache.ts',
+  'src/utils/useThemeData.ts',
+  'src/utils/headBranding.ts',
 ]
 
 // Every entry above except the barrel (src/client.ts): the barrel must stay
