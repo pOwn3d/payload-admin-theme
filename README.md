@@ -257,9 +257,11 @@ admin page. Treat it as a developer-level capability, not as a sandbox:
 - writing it requires the `update` access of the global, which is **admin-only by default** — see
   [The `admin-theme` Global](#the-admin-theme-global) for exactly what that rule accepts;
 - a blocklist rejects the constructs that fetch remote resources or execute code — `@import`,
-  `url()`, `image-set()`, `expression()`, `javascript:`, `-moz-binding`, `behavior:`, `</style`,
-  `<script` — after CSS comments and `\`-escape sequences have been resolved, so `@\69 mport` and
-  `u\72 l(…)` are caught too;
+  `url()`, `image-set()`, `expression()`, `javascript:`, `-moz-binding`, the `behavior` property
+  (`scroll-behavior` and `overscroll-behavior` are fine), `</style`, `<script`;
+- that list is matched after `\`-escape sequences have been resolved (`@\69 mport` and `u\72 l(…)`
+  are caught too), on the value both as written and with comments removed: a listed construct is
+  refused even inside a comment or a string, so word your comments accordingly;
 - it does **not** stop everything CSS can do. A full-page `position: fixed` overlay is valid CSS and
   is accepted. Only give the `admin` role to people you would give a deploy key to.
 

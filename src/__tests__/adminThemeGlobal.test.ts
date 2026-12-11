@@ -181,6 +181,39 @@ describe('AdminTheme — validation des champs', () => {
     expect(validate('.a { background: ur/**/l(https://evil.test/p.png); }')).toBeTypeOf('string')
     expect(validate('@im/**/port "https://evil.test/x.css";')).toBeTypeOf('string')
   })
+
+  it.each([
+    ['une chaine contenant "/*"', 'a{content:"/*"} body{background:url(https://tiers.test/x)}'],
+    ['un "/*" precede d une barre oblique', '.a\\/*{} body{background:url(https://tiers.test/x)}'],
+    ['un echappement suivi d un CRLF', '.a{background:u\\72\r\nl(https://tiers.test/x)}'],
+    ['un @import precede de @charset', '@charset "x/*"; @import "https://tiers.test/x.css";'],
+  ])('lit le CSS comme le navigateur : %s', (_cas, css) => {
+    expect(validatorOf(global, 'customCSS')(css)).toBeTypeOf('string')
+  })
+
+  it.each([
+    ['CR', '\r'],
+    ['FF', '\f'],
+    ['LF', '\n'],
+  ])('traite %s comme une fin de ligne apres un echappement', (_nom, fin) => {
+    expect(validatorOf(global, 'customCSS')(`.a{x:u\\72${fin}l(y)}`)).toBeTypeOf('string')
+  })
+
+  it.each(['behavior', '-ms-behavior', 'BEHAVIOR '])('refuse la propriete "%s"', (propriete) => {
+    const validate = validatorOf(global, 'customCSS')
+
+    expect(validate(`.a{${propriete}: x}`)).toBeTypeOf('string')
+    expect(validate(`.a { color: red; ${propriete}: x }`)).toBeTypeOf('string')
+    expect(validate(`.a{/* c */${propriete}: x}`)).toBeTypeOf('string')
+  })
+
+  it.each([
+    'html{scroll-behavior:smooth}',
+    '.a { overscroll-behavior: contain; overscroll-behavior-y: none }',
+    '/* Barre laterale\n * (fond clair) */\r\n.nav { color: #111; } /* fin */',
+  ])('accepte le CSS legitime %j', (css) => {
+    expect(validatorOf(global, 'customCSS')(css)).toBe(true)
+  })
 })
 
 describe('AdminTheme — structure du global', () => {

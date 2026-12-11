@@ -10,10 +10,17 @@ const CSS_DANGEROUS_PATTERNS = [
   /expression\s*\(/i,
   /javascript\s*:/i,
   /-moz-binding/i,
-  /behavior\s*:/i,
+  // The `behavior` property only (vendor prefix included), not `scroll-behavior`
+  // or `overscroll-behavior`.
+  /(?<![a-z0-9-])(?:-[a-z]+-)?behavior\s*:/i,
   /<\/style/i,
   /<script/i,
 ]
+
+/** Line endings as the CSS preprocessor sees them: CRLF, CR and FF are one LF. */
+function normalizeCssNewlines(value: string): string {
+  return value.replace(/\r\n?|\f/g, '\n')
+}
 
 /**
  * Resolve CSS escape sequences before scanning.
@@ -199,9 +206,8 @@ function validateUrl(value: string | null | undefined): string | true {
  *     leaks form content one character per request, and `@import` pulls a
  *     remote stylesheet into an authenticated page on every load. The nine
  *     patterns above are exactly the constructs that can reach the network or
- *     execute, and `stripCssComments` + `decodeCssEscapes` close the two
- *     bypasses that made an earlier version of them cosmetic (`\/*…*\/` and
- *     `u\72 l(`). And `access.update` is a *replaceable* option
+ *     execute, and they are matched on text read the way the CSS preprocessor
+ *     reads it (see `validateCSS`). And `access.update` is a *replaceable* option
  *     (`pluginConfig.access?.update` below): a host that widens it — the README
  *     documents doing exactly that — is left with this filter as the only
  *     remaining layer. Removing it would be a strict regression.
@@ -222,9 +228,13 @@ function validateUrl(value: string | null | undefined): string | true {
  */
 function validateCSS(value: string | null | undefined): string | true {
   if (!value) return true
-  const normalized = decodeCssEscapes(stripCssComments(value))
+  const source = normalizeCssNewlines(value)
+  // Both readings are scanned. Telling a real comment from `/*` inside a string
+  // takes a tokenizer, so the value is checked as written, and once more without
+  // comments for a word split by one.
+  const readings = [source, stripCssComments(source)].map(decodeCssEscapes)
   for (const pattern of CSS_DANGEROUS_PATTERNS) {
-    if (pattern.test(normalized)) {
+    if (readings.some((reading) => pattern.test(reading))) {
       return `CSS contains a disallowed pattern: ${pattern.source}`
     }
   }

@@ -5,6 +5,19 @@ All notable changes to `@consilioweb/payload-admin-theme` will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Custom CSS validation is stricter.** The listed constructs are now looked for in the value as
+  written as well as with comments removed, so one mentioned in a comment or a string is refused.
+  If a stored stylesheet does that, reword it before the next save of the global.
+
+### Fixed
+
+- **`scroll-behavior` and `overscroll-behavior` are accepted in Custom CSS.** The rule meant for the
+  `behavior` property also rejected them.
+
 ## [0.6.1] - 2026-09-29
 
 Maintenance release. No change to the plugin's runtime code, options or schema: nothing to migrate.
