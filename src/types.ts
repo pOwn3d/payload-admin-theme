@@ -37,7 +37,7 @@ export interface AdminThemePluginConfig {
    * Override the ThemeInjector component path.
    * Required for symlinked/local development (link: in package.json).
    * Set to a local project path like '@/components/admin/ThemeInjector#ThemeInjector'
-   * that re-exports from '@consilioweb/payload-admin-theme/client'.
+   * that re-exports from '@consilioweb/payload-admin-theme/rsc'.
    *
    * When installed from npm (not symlinked), the default path works fine.
    * Default: '@consilioweb/payload-admin-theme/rsc#ThemeInjector'

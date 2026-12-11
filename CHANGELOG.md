@@ -55,6 +55,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`scroll-behavior` and `overscroll-behavior` are accepted in Custom CSS.** The rule meant for the
   `behavior` property also rejected them.
 
+### Documentation
+
+- Quick Start says who can save the theme (and that a blank project lets nobody), and regenerates the
+  import map. The README no longer says the theme reaches the login page, that `AdminBranding` reads
+  the global on the server, or to drop the table by hand in a project that uses migrations.
+
 ### Development
 
 - Built and tested against Payload 3.95, Next.js 16.5 and Vitest 4.1.12.

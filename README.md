@@ -22,8 +22,9 @@
 
 Payload 3 offers no supported way to recolor the admin panel short of writing SCSS and rebuilding.
 This plugin adds an `admin-theme` global whose fields — colors, border radius, logo, favicon, login
-copy, custom CSS — are compiled into a single `<style>` element injected on every admin page, with no
-rebuild. The generated rules target selectors that `@payloadcms/ui` / `@payloadcms/next` 3.90 to 3.95 actually
+copy, custom CSS — are applied with no rebuild: colors, radius and custom CSS are compiled into a
+single `<style>` element injected on the pages of the panel once you are logged in, not on the login
+page, which gets its own title, subtitle and logo. The generated rules target selectors that `@payloadcms/ui` / `@payloadcms/next` 3.90 to 3.95 actually
 ship, and writing the global is admin-only by default, because custom CSS is a developer-level
 capability rather than a sandbox.
 
@@ -59,7 +60,7 @@ capability rather than a sandbox.
 - **Login page** — title, subtitle and logo rendered above the login form
 - **Custom CSS** — extra rules written from the admin panel, filtered by a blocklist
 - **Nav link** — a sidebar link to the theme global (label hardcoded as `Thème`)
-- **Single fetch** — one request per global slug and per read scope, shared by every component through a module-level cache (no React Context, Turbopack-safe)
+- **Single fetch** — one request per global slug and per read scope, shared by every component through a module-level cache (Turbopack-safe), made again when the global is saved
 - **Validation** — hex format on every color field, URL scheme on the logo/favicon/login-logo fields, blocklist on custom CSS
 
 ## Installation
@@ -98,9 +99,34 @@ export default buildConfig({
 })
 ```
 
-The plugin adds an **Admin Theme** global (group **Settings**) where every setting can then be changed
-live. The colors passed above are the *default values* of that global's fields — once the global has
+Then regenerate the import map, so that Payload knows the plugin's components — a production build
+made with an outdated one lacks them:
+
+```bash
+pnpm payload generate:importmap
+```
+
+The plugin adds an **Admin Theme** global (group **Settings**) where every setting can then be edited.
+Saving applies the theme in that tab at once; other tabs and other users get it on their next page
+load. The colors passed above are the *default values* of that global's fields — once the global has
 been saved, the stored values are what gets applied.
+
+### Who can save the theme
+
+By default only a user whose `role` is `'admin'`, or whose `roles` contains it, may save the global.
+**A users collection with neither a `role` nor a `roles` field — the case of a blank Payload project —
+means nobody can save it.** Either add such a field (and restrict who may write it, or users could
+promote themselves), or name who may:
+
+```ts
+adminThemePlugin({
+  access: {
+    // 'users' is your `config.admin.user` collection; use the address of an account that exists.
+    update: ({ req }) =>
+      req.user?.collection === 'users' && req.user.email === 'owner@example.com',
+  },
+})
+```
 
 The plugin builds its own URLs from your config: `routes.api`, `routes.admin` and the Next.js
 `basePath` (which `withPayload` passes on) need no extra option. If you mount `ThemeNavLink` yourself,
@@ -256,8 +282,8 @@ anyway is returned to its caller but never memoised, so the next mount re-reads 
 
 ## Custom CSS
 
-The **Custom CSS** textarea is injected verbatim into the `<style>` element the plugin adds to every
-admin page. Treat it as a developer-level capability, not as a sandbox:
+The **Custom CSS** textarea is injected verbatim into the `<style>` element the plugin adds to the
+pages of the panel once logged in — not the login page. Treat it as a developer-level capability, not as a sandbox:
 
 - writing it requires the `update` access of the global, which is **admin-only by default** — see
   [The `admin-theme` Global](#the-admin-theme-global) for exactly what that rule accepts;
@@ -286,8 +312,9 @@ adminThemePlugin({
 
 ## What Gets Repainted
 
-The plugin writes a single `<style id="admin-theme-variables">` element into `<head>` on every admin
-page. Every selector below exists in the stylesheets shipped by `@payloadcms/ui` / `@payloadcms/next`
+The plugin writes a single `<style id="admin-theme-variables">` element into `<head>` on the pages of
+the panel once logged in. It is not on the login page when that page is loaded: only the login
+settings, the logo and "Hide Payload Branding" act there. Every selector below exists in the stylesheets shipped by `@payloadcms/ui` / `@payloadcms/next`
 3.90 to 3.95.
 
 | Setting | Target | Declarations |
@@ -448,9 +475,9 @@ Then import it from your `custom.scss`:
 
 That `@import` is a same-origin request from an admin page, so the `payload-token` cookie travels with
 it and a logged-in admin still receives the sheet; anonymous callers, users of another auth collection
-and accounts refused by `access.admin` all get the same 401, and the login page keeps rendering its own
-branding through `LoginBranding` / `AdminBranding` (both read the global server-side, so they are
-unaffected).
+and accounts refused by `access.admin` all get the same 401. The login page keeps its own branding, which
+does not go through this route: `LoginBranding` reads the global on the server, and `AdminBranding`
+fetches the two public fields it needs from the browser.
 
 If you would rather keep the route public, do not drop the check: also destructure `user` from
 `payload.auth()` and replace the read with
@@ -573,8 +600,21 @@ that is no longer installed.
 
 ### Data cleanup (optional)
 
-The `admin-theme` global stays in your database after uninstall. It is one row and it harms nothing,
-but to remove it:
+The `admin-theme` global stays in your database after uninstall. It is one row and it harms nothing.
+
+**SQLite and PostgreSQL, with migrations** (the usual case): once the plugin is out of your config,
+let Payload write the removal and apply it, so that your migration history and your database agree:
+
+```bash
+pnpm payload migrate:create remove-admin-theme   # check that it only drops admin_theme
+pnpm payload migrate
+```
+
+**Do not drop the table by hand in such a project**: the next generated migration would still drop it,
+and would then fail on a table that no longer exists.
+
+The statements below are only for a database kept up to date without migrations (`push`), and for
+MongoDB, which has no table to migrate.
 
 **SQLite:**
 ```sql

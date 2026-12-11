@@ -11,10 +11,14 @@ import type { AdminThemePluginConfig } from '../types.js'
 
 type AccessArgs = Parameters<NonNullable<NonNullable<GlobalConfig['access']>['update']>>[0]
 
-function documentedConfig(): AdminThemePluginConfig {
-  const start = readme.indexOf('\n## Custom CSS\n')
+function documentedConfig(title: string): AdminThemePluginConfig {
+  const start = readme.indexOf(`\n## ${title}\n`)
   const section = readme.slice(start, readme.indexOf('\n## ', start + 1))
-  const block = section.split('```ts')[1]!.split('```')[0]!
+  const block = section
+    .split('```ts')
+    .slice(1)
+    .map((part) => part.split('```')[0]!)
+    .find((code) => code.trim().startsWith('adminThemePlugin('))!
   // eslint-disable-next-line @typescript-eslint/no-implied-eval
   const factory = new Function('adminThemePlugin', `return ${block.trim()}`) as (
     plugin: (config: AdminThemePluginConfig) => AdminThemePluginConfig,
@@ -30,13 +34,16 @@ const reqFor = (user: unknown) => ({
 const owner = { collection: 'users', email: 'owner@example.com' }
 const namesake = { collection: 'customers', email: 'owner@example.com' }
 
-describe.each([
-  ['la regle seule', () => documentedConfig().access!.update!],
-  [
-    'la regle branchee sur le global',
-    () => createAdminThemeGlobal(documentedConfig()).access!.update!,
-  ],
-])('README — exemple access.update, %s', (_cas, rule) => {
+describe.each(
+  ['Quick Start', 'Custom CSS'].flatMap((title) => [
+    [title, 'la regle seule', () => documentedConfig(title).access!.update!] as const,
+    [
+      title,
+      'la regle branchee sur le global',
+      () => createAdminThemeGlobal(documentedConfig(title)).access!.update!,
+    ] as const,
+  ]),
+)('README — exemple access.update de « %s », %s', (_titre, _cas, rule) => {
   const decide = async (user: unknown) => rule()({ req: reqFor(user) } as unknown as AccessArgs)
 
   it('refuse le compte d une autre collection portant la meme adresse', async () => {
