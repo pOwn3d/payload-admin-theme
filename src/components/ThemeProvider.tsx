@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import { useConfig } from '@payloadcms/ui'
 import { AdminThemeErrorBoundary } from './ErrorBoundary.js'
 import { generateThemeCSS } from '../utils/cssVariables.js'
 import { getPresetColors } from '../utils/presets.js'
@@ -46,6 +47,7 @@ const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
   globalSlug,
 }) => {
   const [theme, setTheme] = useState<AdminThemeData | null>(null)
+  const apiRoute = useConfig()?.config?.routes?.api
 
   useEffect(() => {
     // The slug comes from clientProps when the plugin registers this component.
@@ -61,10 +63,10 @@ const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
     // 'full' scope: this component only ever mounts inside an authenticated
     // admin session (afterNavLinks), and it needs the fields the anonymous
     // read is stripped of — customCSS, colors, borderRadius, faviconUrl.
-    fetchTheme(slug, 'full').then((data) => {
+    fetchTheme(slug, 'full', apiRoute).then((data) => {
       if (data) setTheme(data)
     })
-  }, [globalSlug])
+  }, [globalSlug, apiRoute])
 
   useEffect(() => {
     if (!theme) return

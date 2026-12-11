@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import { useConfig } from '@payloadcms/ui'
 import { AdminThemeErrorBoundary } from './ErrorBoundary.js'
 import { fetchTheme } from '../utils/themeCache.js'
 import type { AdminThemeData } from '../types.js'
@@ -20,16 +21,17 @@ const AdminBrandingInner: React.FC<{ globalSlug?: string }> = ({
   globalSlug = 'admin-theme',
 }) => {
   const [theme, setTheme] = useState<AdminThemeData | null>(null)
+  const apiRoute = useConfig()?.config?.routes?.api
 
   useEffect(() => {
     // 'branding' scope: these two render on the LOGIN page, without a
     // session, and only need the publicly readable brandName / logoUrl.
     // Their own cache slot, so this anonymous read never lands in the one
     // the themed admin session reads afterwards.
-    fetchTheme(globalSlug, 'branding').then((data) => {
+    fetchTheme(globalSlug, 'branding', apiRoute).then((data) => {
       if (data) setTheme(data)
     })
-  }, [globalSlug])
+  }, [globalSlug, apiRoute])
 
   if (!theme?.logoUrl) {
     // Render brand name as text fallback
@@ -79,16 +81,17 @@ const AdminIconInner: React.FC<{ globalSlug?: string }> = ({
   globalSlug = 'admin-theme',
 }) => {
   const [theme, setTheme] = useState<AdminThemeData | null>(null)
+  const apiRoute = useConfig()?.config?.routes?.api
 
   useEffect(() => {
     // 'branding' scope: these two render on the LOGIN page, without a
     // session, and only need the publicly readable brandName / logoUrl.
     // Their own cache slot, so this anonymous read never lands in the one
     // the themed admin session reads afterwards.
-    fetchTheme(globalSlug, 'branding').then((data) => {
+    fetchTheme(globalSlug, 'branding', apiRoute).then((data) => {
       if (data) setTheme(data)
     })
-  }, [globalSlug])
+  }, [globalSlug, apiRoute])
 
   if (!theme?.logoUrl) return null
 

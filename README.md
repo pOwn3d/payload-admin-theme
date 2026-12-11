@@ -102,6 +102,11 @@ The plugin adds an **Admin Theme** global (group **Settings**) where every setti
 live. The colors passed above are the *default values* of that global's fields — once the global has
 been saved, the stored values are what gets applied.
 
+The plugin builds its own URLs from your config: `routes.api`, `routes.admin` and the Next.js
+`basePath` (which `withPayload` passes on) need no extra option. If you mount `ThemeNavLink` yourself,
+register it as a component entry, as in [Manual Registration](#manual-registration): it reads
+`routes.admin` from the `payload` prop Payload hands to server components.
+
 ## Configuration
 
 | Option | Type | Default | Description |

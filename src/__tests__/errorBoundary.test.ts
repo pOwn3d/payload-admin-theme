@@ -4,6 +4,10 @@ import { AdminThemeErrorBoundary } from '../components/ErrorBoundary.js'
 import { AdminBranding, AdminIcon } from '../components/AdminBranding.js'
 import { ThemeInjectorClient } from '../components/ThemeProvider.js'
 
+// The slots read the host config through this package, whose real build pulls
+// stylesheets in and cannot be loaded by Node.
+vi.mock('@payloadcms/ui', () => ({ useConfig: () => undefined }))
+
 /**
  * Le paquet n embarque ni jsdom ni testing-library : la classe est donc
  * instanciee et ses methodes appelees directement. C est suffisant, parce que
