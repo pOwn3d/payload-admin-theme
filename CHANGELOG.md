@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Custom routes are followed.** The theme is now fetched from the host's `routes.api` and the
   sidebar link points into its `routes.admin`, a Next.js `basePath` included. Both URLs were fixed
   to the defaults, so such installs got no theme and a link answering 404.
+- **The color picker field behaves like a Payload field.** Its label, description and error follow
+  the language of the logged-in user instead of French first, a refused value is explained under the
+  field, the field is disabled when the user may not write it, and the `#RGB` short form no longer
+  shows a black swatch.
 - **`scroll-behavior` and `overscroll-behavior` are accepted in Custom CSS.** The rule meant for the
   `behavior` property also rejected them.
 

@@ -6,16 +6,10 @@
  * globals/AdminTheme.ts). ColorPickerField needs more than the text: to name
  * the color swatch for a screen reader it has to append a word of its own, and
  * that word has to be in the same language as the label it sits next to.
- * Returning the locale that was picked is what makes that possible without
- * reaching for a translation provider.
+ * Returning the language that was picked is what makes that possible.
  */
 
 export type LocalizedValue = unknown
-
-/** The locales this plugin declares labels in, in resolution order. */
-export const SUPPORTED_LOCALES = ['fr', 'en'] as const
-
-export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number]
 
 export interface ResolvedLabel {
   /** The text to display. Empty string when there is nothing to show. */
@@ -24,21 +18,24 @@ export interface ResolvedLabel {
    * Which key of the record the text came from, or `null` for a plain string
    * (and for an empty result), where the language is unknown.
    */
-  locale: SupportedLocale | null
+  locale: string | null
 }
 
 const EMPTY: ResolvedLabel = { text: '', locale: null }
 
 /**
- * Resolve a Payload label/description value to a string plus its locale.
+ * Resolve a Payload label/description value to a string plus its language.
  *
- * Records are read `fr` first then `en`, which is the order the previous
- * inline expression used; keeping it avoids changing what is on screen today.
- * Anything that is not a string or a record of strings resolves to empty
- * rather than to `String(value)` — a `[object Object]` in a `<label>` is worse
- * than no label at all.
+ * A record is read in the user's language, then the panel's fallback language,
+ * then English. Anything that is not a string or a record of strings resolves
+ * to empty rather than to `String(value)` — a `[object Object]` in a `<label>`
+ * is worse than no label at all.
  */
-export function resolveLabel(value: LocalizedValue): ResolvedLabel {
+export function resolveLabel(
+  value: LocalizedValue,
+  language = 'en',
+  fallbackLanguage = 'en',
+): ResolvedLabel {
   if (typeof value === 'string') {
     return value ? { text: value, locale: null } : EMPTY
   }
@@ -46,7 +43,7 @@ export function resolveLabel(value: LocalizedValue): ResolvedLabel {
   if (!value || typeof value !== 'object') return EMPTY
 
   const record = value as Record<string, unknown>
-  for (const locale of SUPPORTED_LOCALES) {
+  for (const locale of [language, fallbackLanguage, 'en']) {
     const candidate = record[locale]
     if (typeof candidate === 'string' && candidate) {
       return { text: candidate, locale }
@@ -65,7 +62,7 @@ export function resolveLabel(value: LocalizedValue): ResolvedLabel {
  * "Primary Color, edit text" twice with no way to tell them apart, so the
  * swatch gets a name of its own, in the language the label resolved to.
  */
-const COLOR_PICKER_SUFFIX: Record<SupportedLocale, string> = {
+const COLOR_PICKER_SUFFIX: Record<'en' | 'fr', string> = {
   en: 'color picker',
   fr: 'selecteur de couleur',
 }
@@ -74,8 +71,8 @@ const COLOR_PICKER_SUFFIX: Record<SupportedLocale, string> = {
  * Accessible name for the color swatch: the field label plus the suffix, or
  * the suffix alone (capitalised) when the field declares no label.
  */
-export function colorPickerLabel(label: string, locale: SupportedLocale | null): string {
-  const suffix = COLOR_PICKER_SUFFIX[locale ?? 'en']
+export function colorPickerLabel(label: string, locale: string | null): string {
+  const suffix = COLOR_PICKER_SUFFIX[locale === 'fr' ? 'fr' : 'en']
   if (!label) return suffix.charAt(0).toUpperCase() + suffix.slice(1)
   return `${label} \u2014 ${suffix}`
 }

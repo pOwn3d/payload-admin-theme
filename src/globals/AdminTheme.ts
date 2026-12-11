@@ -167,10 +167,15 @@ const readableByAdminPanelUsers: FieldAccess = ({ req }) => canOpenAdminPanel(re
 /** Spread onto every field with no anonymous reader. */
 const adminPanelOnly = { access: { read: readableByAdminPanelUsers } }
 
-function validateHexColor(value: string | null | undefined): string | true {
+function validateHexColor(
+  value: string | null | undefined,
+  options?: { req?: { i18n?: { language?: string } } },
+): string | true {
   if (!value) return true
   if (!HEX_COLOR_REGEX.test(value)) {
-    return 'Must be a valid hex color (e.g. #FFF or #3B82F6)'
+    return options?.req?.i18n?.language === 'fr'
+      ? 'Saisissez une couleur hexadécimale valide (ex. : #FFF ou #3B82F6)'
+      : 'Must be a valid hex color (e.g. #FFF or #3B82F6)'
   }
   return true
 }

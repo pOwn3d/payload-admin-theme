@@ -27,6 +27,18 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } | nul
 }
 
 /**
+ * The value to hand an `<input type="color">`: it only understands `#rrggbb`
+ * and paints anything else black, the `#RGB` short form included.
+ */
+export function toPickerValue(value: string | null | undefined): string {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value ?? '')
+  if (!match) return '#000000'
+  const digits = match[1]!
+  const full = digits.length === 3 ? digits.replace(/./g, '$&$&') : digits
+  return `#${full.toLowerCase()}`
+}
+
+/**
  * Lighten a hex color by a given amount (0-1)
  */
 export function lighten(hex: string, amount: number): string {

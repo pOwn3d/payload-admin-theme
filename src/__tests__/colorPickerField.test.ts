@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import React from 'react'
 
 /**
@@ -18,9 +18,21 @@ import React from 'react'
  * sont neutralises, un hook hors rendu levant.
  */
 
+const DEFAULTS = {
+  language: 'fr',
+  field: { value: '#3B82F6', showError: false, errorMessage: '', disabled: false },
+}
+const ui = vi.hoisted(() => ({ language: '', field: {} as Record<string, unknown> }))
+
 vi.mock('@payloadcms/ui', () => ({
-  useField: () => ({ value: '#3B82F6', setValue: () => {} }),
+  useField: () => ({ setValue: () => {}, ...ui.field }),
+  useTranslation: () => ({ i18n: { language: ui.language, fallbackLanguage: 'en' } }),
 }))
+
+beforeEach(() => {
+  ui.language = DEFAULTS.language
+  ui.field = { ...DEFAULTS.field }
+})
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>()
@@ -48,10 +60,11 @@ function flatten(node: unknown, out: Element[] = []): Element[] {
   return flatten(element.props.children, out)
 }
 
-function render(field: unknown): Element[] {
+function render(field: unknown, props: Record<string, unknown> = {}): Element[] {
   const output = (ColorPickerField as unknown as (p: unknown) => Element)({
     path: 'primaryColor',
     field,
+    ...props,
   })
   return flatten(output)
 }
@@ -115,10 +128,102 @@ describe('ColorPickerField — nom accessible de la pastille', () => {
   })
 
   it('reste nomme quand le champ ne declare aucun label', () => {
+    ui.language = 'en'
     const nodes = render({ name: 'primaryColor', type: 'text' })
     const color = byType(nodes, 'input').find((n) => n.props.type === 'color')!
 
     expect(byType(nodes, 'label')).toHaveLength(0)
     expect(color.props['aria-label']).toBe('Color picker')
+  })
+})
+
+const input = (nodes: Element[], type: string) =>
+  byType(nodes, 'input').find((n) => n.props.type === type)!
+
+const textOf = (nodes: Element[], className: string) =>
+  nodes.find((n) => n.props.className === className)?.props.children
+
+describe('ColorPickerField — langue de l utilisateur', () => {
+  it.each([
+    ['en', 'Primary Color', 'Hex color code', 'Primary Color — color picker'],
+    ['fr', 'Couleur principale', 'Code couleur hexadecimal', 'Couleur principale — selecteur de couleur'],
+    // A language the plugin has no wording for gets the panel's fallback.
+    ['de', 'Primary Color', 'Hex color code', 'Primary Color — color picker'],
+  ])('admin en « %s »', (language, label, description, swatch) => {
+    ui.language = language
+    const nodes = render(FIELD)
+
+    expect(byType(nodes, 'label')[0]!.props.children).toBe(label)
+    expect(textOf(nodes, 'field-description')).toBe(description)
+    expect(input(nodes, 'color').props['aria-label']).toBe(swatch)
+  })
+})
+
+describe('ColorPickerField — erreur de validation', () => {
+  it('affiche le message sous le champ et le rattache a l input', () => {
+    ui.field = { ...DEFAULTS.field, value: 'blue', showError: true, errorMessage: 'Not a color' }
+    const nodes = render(FIELD)
+    const message = nodes.find((n) => n.props.role === 'alert')!
+    const text = input(nodes, 'text')
+
+    expect(message.props.children).toBe('Not a color')
+    expect(text.props['aria-invalid']).toBe(true)
+    expect(String(text.props['aria-describedby']).split(' ')).toContain(message.props.id)
+    expect(nodes.indexOf(message)).toBeGreaterThan(nodes.indexOf(text))
+    expect(String(nodes[0]!.props.className).split(' ')).toContain('error')
+  })
+
+  it('ne dit rien tant que le formulaire n a pas signale d erreur', () => {
+    ui.field = { ...DEFAULTS.field, showError: false, errorMessage: 'Not a color' }
+    const nodes = render(FIELD)
+
+    expect(nodes.some((n) => n.props.role === 'alert')).toBe(false)
+    expect(input(nodes, 'text').props['aria-invalid']).toBe(false)
+  })
+})
+
+describe('ColorPickerField — lecture seule', () => {
+  it.each([
+    ['le champ est en lecture seule', { readOnly: true }, {}],
+    ['le formulaire est indisponible', {}, { disabled: true }],
+  ])('desactive les deux controles quand %s', (_case, props, state) => {
+    ui.field = { ...DEFAULTS.field, ...state }
+    const nodes = render(FIELD, props)
+
+    expect(input(nodes, 'text').props.disabled).toBe(true)
+    expect(input(nodes, 'color').props.disabled).toBe(true)
+  })
+
+  it('se voit : le champ verrouille n est pas peint comme un champ modifiable', () => {
+    const background = (nodes: Element[]) =>
+      (input(nodes, 'text').props.style as React.CSSProperties).backgroundColor
+
+    expect(background(render(FIELD, { readOnly: true }))).not.toBe(background(render(FIELD)))
+  })
+
+  it('reste modifiable sinon', () => {
+    const nodes = render(FIELD)
+
+    expect(input(nodes, 'text').props.disabled).toBe(false)
+    expect(input(nodes, 'color').props.disabled).toBe(false)
+  })
+})
+
+describe('ColorPickerField — pastille', () => {
+  // `<input type="color">` only understands `#rrggbb`, and paints anything else black.
+  it.each([
+    ['#FFF', '#ffffff'],
+    ['#a1c', '#aa11cc'],
+    ['#3B82F6', '#3b82f6'],
+    ['', '#000000'],
+    ['blue', '#000000'],
+    ['#12345', '#000000'],
+  ])('« %s » est peint %s', (value, painted) => {
+    ui.field = { ...DEFAULTS.field, value }
+    const nodes = render(FIELD)
+
+    expect(input(nodes, 'color').props.value).toBe(painted)
+    // The text input keeps what was typed.
+    expect(input(nodes, 'text').props.value).toBe(value)
   })
 })

@@ -160,6 +160,17 @@ describe('AdminTheme — validation des champs', () => {
     expect(validate('rgb(0,0,0)')).toBeTypeOf('string')
   })
 
+  it('dit l erreur de couleur dans la langue de l utilisateur', () => {
+    const validate = validatorOf(global, 'primaryColor') as unknown as (
+      value: string,
+      options: { req: { i18n: { language: string } } },
+    ) => string
+
+    expect(validate('blue', { req: { i18n: { language: 'fr' } } })).toMatch(/couleur hexad/)
+    expect(validate('blue', { req: { i18n: { language: 'en' } } })).toMatch(/valid hex color/)
+    expect(validate('blue', { req: { i18n: { language: 'de' } } })).toMatch(/valid hex color/)
+  })
+
   it('valide aussi les couleurs du mode sombre', () => {
     expect(darkModeValidator(global, 'primaryColor')('#A855F7')).toBe(true)
     expect(darkModeValidator(global, 'sidebarColor')('nope')).toBeTypeOf('string')
