@@ -5,7 +5,7 @@ All notable changes to `@consilioweb/payload-admin-theme` will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-11
 
 ### Changed
 
@@ -556,6 +556,7 @@ the global and the custom-CSS filter, and finally renders the login-page fields.
 - Nav link in admin sidebar
 - Server-side rendering (no client-side flicker)
 
+[0.7.0]: https://github.com/pOwn3d/payload-admin-theme/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/pOwn3d/payload-admin-theme/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/pOwn3d/payload-admin-theme/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/pOwn3d/payload-admin-theme/compare/v0.4.0...v0.5.0
