@@ -12,9 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Node 22 minimum: pnpm 11 (pinned via packageManager) requires the
-        # node:sqlite builtin, which does not exist before Node 22. This is a
-        # constraint of the toolchain, not of the published package — see engines.
+        # Node 22 minimum, as in engines. pnpm 11 (pinned via packageManager)
+        # needs it too, for the node:sqlite builtin.
         node-version: ['22.x', '24.x']
     steps:
       - name: Checkout

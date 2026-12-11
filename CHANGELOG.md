@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   role check only: the user must first be able to open the admin panel (`config.admin.user`, and that
   collection's `access.admin` when declared). A rule that let anyone else write the global — an
   account of another auth collection, an anonymous request — is now refused. No schema change.
+- **BREAKING — Payload 3.90.0 and Node 22 are now the minimum.** The `payload` and `@payloadcms/ui`
+  peers move from `^3.79.1` to `^3.90.0`, because earlier releases are covered by published security
+  advisories; `engines.node` is `>=22`, Node 18 and 20 being out of support and never tested here.
+- The README recommends Next.js 16.
 - The README example of a custom `access.update` checks the user's collection as well as the email
   address. If you copied the earlier one, add that check.
 - **Custom CSS validation is stricter.** The listed constructs are now looked for in the value as
@@ -23,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`scroll-behavior` and `overscroll-behavior` are accepted in Custom CSS.** The rule meant for the
   `behavior` property also rejected them.
+
+### Development
+
+- Built and tested against Payload 3.95, Next.js 16.5 and Vitest 4.1.12.
+- The pnpm overrides are gone, except one that keeps `dompurify`, a transitive of the admin UI, on a
+  patched version. None of this reaches a consumer.
 
 ## [0.6.1] - 2026-09-29
 

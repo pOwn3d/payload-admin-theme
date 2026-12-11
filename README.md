@@ -7,28 +7,23 @@
 [![Payload](https://img.shields.io/badge/Payload-3.x-000000.svg)](https://payloadcms.com)
 
 > [!IMPORTANT]
-> **Next.js 16 + Turbopack — known Payload issue**
+> **Use Next.js 16.** The `@payloadcms/next` and `@payloadcms/ui` releases this plugin accepts do not
+> support Next.js 15.5, and Next.js 15 stops receiving security releases on 31 January 2027
+> ([support policy](https://nextjs.org/support-policy)).
 >
-> With **Next.js 16** and Turbopack (the default bundler), `next build` can fail with `createContext is not a function`. This is a [known Payload CMS issue](https://github.com/payloadcms/payload/issues/15429) ([discussion](https://github.com/payloadcms/payload/discussions/14330)), not specific to this plugin.
->
-> Workaround — in your admin page (`src/app/(payload)/admin/[[...segments]]/page.tsx`):
-> ```ts
-> export const dynamic = 'force-dynamic'
-> ```
->
-> And list your `@consilioweb/*` packages in `transpilePackages` in `next.config.ts`:
-> ```ts
-> transpilePackages: ['@consilioweb/payload-admin-theme' /* ...other @consilioweb packages */]
-> ```
->
-> Next.js 15 works without any workaround.
+> **Turbopack:** `next build` succeeded with Next.js 16.5.1 and Payload 3.90.0 and 3.95.0, with no
+> workaround. A [Payload issue](https://github.com/payloadcms/payload/issues/15429) about production
+> builds under Next.js 16 + Turbopack is still open upstream; if you hit it
+> (`createContext is not a function`), add `export const dynamic = 'force-dynamic'` to
+> `src/app/(payload)/admin/[[...segments]]/page.tsx` and list
+> `@consilioweb/payload-admin-theme` in `transpilePackages` in `next.config.ts`.
 
 ## About
 
 Payload 3 offers no supported way to recolor the admin panel short of writing SCSS and rebuilding.
 This plugin adds an `admin-theme` global whose fields — colors, border radius, logo, favicon, login
 copy, custom CSS — are compiled into a single `<style>` element injected on every admin page, with no
-rebuild. The generated rules target selectors that `@payloadcms/ui` / `@payloadcms/next` 3.7x actually
+rebuild. The generated rules target selectors that `@payloadcms/ui` / `@payloadcms/next` 3.90 to 3.95 actually
 ship, and writing the global is admin-only by default, because custom CSS is a developer-level
 capability rather than a sandbox.
 
@@ -79,12 +74,12 @@ All four peer dependencies are required (none is optional since 0.3.0); a Payloa
 has them:
 
 ```bash
-pnpm add payload@^3.79.1 @payloadcms/ui@^3.79.1 react@^19.0.1 react-dom@^19.0.1
+pnpm add payload@^3.90.0 @payloadcms/ui@^3.90.0 react@^19.0.1 react-dom@^19.0.1
 ```
 
-3.79.1 is a hard floor, not a preference: earlier Payload 3 releases are vulnerable to
-GHSA-hp5w-3hxx-vmwf (pre-auth account takeover) and to the SQL injection fixed in the same round. See
-[Requirements](#requirements).
+3.90.0 is a hard floor, not a preference: earlier Payload 3 releases are covered by published
+security advisories, several of them critical. A floor does not replace updates — keep Payload on its
+latest release and watch `pnpm audit`. See [Requirements](#requirements).
 
 ## Quick Start
 
@@ -287,7 +282,7 @@ adminThemePlugin({
 
 The plugin writes a single `<style id="admin-theme-variables">` element into `<head>` on every admin
 page. Every selector below exists in the stylesheets shipped by `@payloadcms/ui` / `@payloadcms/next`
-3.7x.
+3.90 to 3.95.
 
 | Setting | Target | Declarations |
 |---------|--------|--------------|
@@ -479,11 +474,11 @@ performed by the client injector, not CSS a stylesheet can carry.
 
 | Package | Range | Notes |
 |---------|-------|-------|
-| `payload` | `^3.79.1` | Required peer. 3.79.1 is the first release patched against GHSA-hp5w-3hxx-vmwf (pre-auth account takeover) and the SQL injection of the same round; it is also the first one this plugin can honestly claim to run on, since the React 19 peer below rules out everything under 3.79. Developed and tested against 3.88 |
-| `@payloadcms/ui` | `^3.79.1` | Required peer — the color picker field imports `useField` from it. Kept in lockstep with `payload`, which is how Payload ships them |
-| `react`, `react-dom` | `^19.0.1` | Required peers; React 18 is not supported (`@payloadcms/ui` 3.79+ needs React 19) |
-| Node | `^18.20.2 \|\| >=20.9.0` | Aligned on Payload's own `engines` |
-| Next.js | not a peer | The plugin never imports `next`; use whatever your Payload version supports (15 and 16 for Payload 3.7x+) |
+| `payload` | `^3.90.0` | Required peer. Earlier releases are covered by published security advisories. Type-checked and tested against 3.90.0 and 3.95.0 |
+| `@payloadcms/ui` | `^3.90.0` | Required peer — the color picker field imports `useField` from it. Kept in lockstep with `payload`, which is how Payload ships them |
+| `react`, `react-dom` | `^19.0.1` | Required peers; React 18 is not supported. Recent `@payloadcms/ui` releases ask for a later patch (3.95: `~19.0.9`, `~19.1.10`, `~19.2.9` or `^19.3.1`) |
+| Node | `>=22` | The CI runs 22 and 24. Payload may ask for more: 3.94 and later need `^22.23.5`, `^24.22.3` or `>=26.13.1` |
+| Next.js | not a peer | The plugin never imports `next`; use 16, in a version your `@payloadcms/next` accepts |
 
 ## Upgrading from 0.6.x
 
@@ -493,6 +488,9 @@ performed by the client injector, not CSS a stylesheet can carry.
 yours let anyone else write the global — a service account in another auth collection, for instance —
 that request is now refused: give the caller an account in `config.admin.user`. Server code using the
 local API with `overrideAccess: true` is unaffected.
+
+**Breaking:** `payload` and `@payloadcms/ui` must be 3.90.0 or later, and Node 22 or later. Update
+them before this plugin.
 
 Custom CSS validation also changed: see [Custom CSS](#custom-css) before your next save.
 
