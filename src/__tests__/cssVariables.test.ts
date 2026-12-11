@@ -19,7 +19,7 @@ function selectors(css: string): string[] {
   return css
     .split('\n')
     .filter((line) => line.includes('{') || line.trimEnd().endsWith(','))
-    .map((line) => line.replace('{', '').replace(/,$/, '').trim())
+    .map((line) => line.replaceAll('{', '').replace(/,$/, '').trim())
     .filter(Boolean)
 }
 
