@@ -17,10 +17,11 @@ const { fetchTheme, invalidateThemeCache } = await import('../utils/themeCache.j
 const { applyHeadBranding } = await import('../utils/headBranding.js')
 
 let stored: AdminThemeData
-const fetchSpy = vi.fn(async () => {
+async function readStored() {
   const snapshot = { ...stored }
   return { ok: true, status: 200, json: async () => snapshot }
-})
+}
+const fetchSpy = vi.fn(readStored)
 
 let root: Root
 let host: HTMLDivElement
@@ -211,6 +212,25 @@ describe('after the global is saved', () => {
     // One read per scope: 'full' for the injector, 'branding' for the logo.
     expect(fetchSpy).toHaveBeenCalledTimes(2)
     act(() => logo.unmount())
+  })
+
+  it('keeps what is on screen when the re-read fails', async () => {
+    stored = { ...stored, logoUrl: '/acme.svg' }
+    await mount()
+    const shown = document.createElement('div')
+    const logo = createRoot(shown)
+    await act(async () => logo.render(React.createElement(AdminBranding, { globalSlug: 'admin-theme' })))
+    await flush()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    fetchSpy.mockImplementation(async () => ({ ok: false, status: 500, json: async () => ({}) }) as never)
+
+    ui.update = { entitySlug: 'admin-theme', updatedAt: 'later' }
+    await act(async () => logo.render(React.createElement(AdminBranding, { globalSlug: 'admin-theme' })))
+    await flush()
+
+    expect(shown.querySelector('img')?.getAttribute('src')).toBe('/acme.svg')
+    act(() => logo.unmount())
+    fetchSpy.mockImplementation(readStored)
   })
 
   it('keeps the cached theme when a navigation remounts after a save', async () => {

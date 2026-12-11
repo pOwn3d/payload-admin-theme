@@ -37,6 +37,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the brand name in the title are put back when Next.js rewrites them.
 - **Saving the global applies it at once** in the tab that saved it, without a reload.
 - **"Revoke API key" stays red.** The primary color no longer repaints that button.
+- **The sidebar "Thème" link is readable on a dark sidebar.** It takes the sidebar's text color.
+- **"Hide Payload Branding" leaves no empty home link**, and now removes the logo from the login
+  page too.
+- **The plugin's logo and icon never render empty**: without a logo or a brand name they show a
+  neutral mark.
+- **"Login Logo URL" replaces the admin logo** on the login page instead of being added under it.
+- **Field descriptions match what the fields do**, Logo URL included: it says when it is not
+  displayed.
+- **Secondary buttons and focus outlines meet WCAG contrast** (4.5:1 and 3:1) in light and dark
+  mode, the four presets included. The color you chose is shifted only where it falls short.
 - **`scroll-behavior` and `overscroll-behavior` are accepted in Custom CSS.** The rule meant for the
   `behavior` property also rejected them.
 

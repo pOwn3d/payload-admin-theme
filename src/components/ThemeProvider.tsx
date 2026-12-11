@@ -82,8 +82,10 @@ const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
       const darkCSS = generateThemeCSS(
         {
           primaryColor: dark.primaryColor,
-          accentColor: dark.accentColor,
-          sidebarColor: dark.sidebarColor,
+          // The sidebar focus outline depends on both: complete the pair with
+          // the light value when only one of them is overridden.
+          accentColor: dark.accentColor || (dark.sidebarColor ? accentColor : undefined),
+          sidebarColor: dark.sidebarColor || (dark.accentColor ? sidebarColor : undefined),
         },
         { scope: '[data-theme="dark"]' },
       )
@@ -97,12 +99,14 @@ const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
 
     // Hide Payload branding if configured.
     // `.graphic-logo` and `.graphic-icon` are the classes carried by Payload's
-    // own PayloadLogo / PayloadIcon SVGs. The previously targeted
-    // `.nav__brand` and `.payload-icon` do not exist in Payload 3.
+    // own PayloadLogo / PayloadIcon SVGs. The icon is the only content of the
+    // header's home link, so it is turned into a plain dot rather than removed.
     if (theme.hidePayloadBranding) {
       blocks.push(
         '/* Hide Payload branding */\n' +
-          '.graphic-logo,\n.graphic-icon {\n  display: none !important;\n}',
+          '.graphic-logo {\n  display: none !important;\n}\n' +
+          '.graphic-icon {\n  background-color: currentColor;\n  border-radius: 50%;\n}\n' +
+          '.graphic-icon path {\n  display: none !important;\n}',
       )
     }
 

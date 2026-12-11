@@ -13,8 +13,12 @@ import type { AdminThemeData } from '../types.js'
  * `beforeLogin` (serverProps) and spreads the `clientProps` declared on the
  * component entry, which is where `globalSlug` comes from.
  *
- * Renders nothing when none of the three fields is filled in, so hosts that
- * leave them empty see the stock login page.
+ * It is also what applies `loginLogoUrl` and `hidePayloadBranding` to the logo
+ * Payload draws above (`.login__brand`): the client injector only runs inside
+ * the panel, and this server read sees the admin-only checkbox.
+ *
+ * Renders nothing when none of those settings is in use, so hosts that leave
+ * them empty see the stock login page.
  *
  * RESILIENCE — try/catch, not an ErrorBoundary. No `'use client'` here: this
  * is a server component mounted from Payload's import map, so the plugin can
@@ -50,11 +54,20 @@ export const LoginBranding: React.FC<{
   }
 
   try {
-    const { loginTitle, loginSubtitle, loginLogoUrl } = theme ?? {}
+    const { loginTitle, loginSubtitle, loginLogoUrl, hidePayloadBranding } = theme ?? {}
 
-    if (!loginTitle && !loginSubtitle && !loginLogoUrl) return null
+    // A login logo takes the place of the admin logo; the checkbox alone only
+    // removes Payload's own drawing, never a logo the project provides.
+    const rule = loginLogoUrl
+      ? '.login__brand { display: none !important; }'
+      : hidePayloadBranding
+        ? '.login__brand .graphic-logo { display: none !important; }'
+        : null
+    const hasContent = Boolean(loginTitle || loginSubtitle || loginLogoUrl)
 
-    return (
+    if (!rule && !hasContent) return null
+
+    const content = hasContent ? (
       <div
         style={{
           display: 'flex',
@@ -79,6 +92,13 @@ export const LoginBranding: React.FC<{
           <p style={{ margin: 0, opacity: 0.7 }}>{loginSubtitle}</p>
         ) : null}
       </div>
+    ) : null
+
+    return (
+      <>
+        {rule ? <style>{rule}</style> : null}
+        {content}
+      </>
     )
   } catch (err) {
     // Rendering the login page matters more than rendering the branding on it.

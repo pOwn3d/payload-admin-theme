@@ -23,10 +23,27 @@ export const adminThemePlugin =
 
     const config = { ...incomingConfig }
 
-    // 1. Add the AdminTheme global
+    // Replace the admin Logo/Icon with the components that read logoUrl from
+    // the global. Opt-in through `replaceBranding`; it used to be triggered
+    // by `faviconUrl`, which had nothing to do with the logo — that legacy
+    // trigger is kept as the default so existing setups keep their branding.
+    const replaceBranding =
+      pluginConfig.replaceBranding ?? Boolean(pluginConfig.faviconUrl)
+    const hostGraphics = incomingConfig.admin?.components?.graphics
+
+    // 1. Add the AdminTheme global. It is told which graphics the plugin will
+    //    draw, so that its field descriptions say what the fields really do.
     config.globals = [
       ...(config.globals || []),
-      createAdminThemeGlobal(pluginConfig),
+      createAdminThemeGlobal(
+        pluginConfig,
+        pluginConfig.skipComponentInjection
+          ? undefined
+          : {
+              logo: replaceBranding && !hostGraphics?.Logo,
+              icon: replaceBranding && !hostGraphics?.Icon,
+            },
+      ),
     ]
 
     // 2. Clone admin, admin.components and admin.components.graphics so the
@@ -67,13 +84,6 @@ export const adminThemePlugin =
         themeInjectorClientComponent,
         ...(Array.isArray(existingNavLinks) ? existingNavLinks : [existingNavLinks]),
       ]
-
-      // Replace the admin Logo/Icon with the components that read logoUrl from
-      // the global. Opt-in through `replaceBranding`; it used to be triggered
-      // by `faviconUrl`, which had nothing to do with the logo — that legacy
-      // trigger is kept as the default so existing setups keep their branding.
-      const replaceBranding =
-        pluginConfig.replaceBranding ?? Boolean(pluginConfig.faviconUrl)
 
       if (replaceBranding) {
         const graphics = { ...config.admin.components.graphics }

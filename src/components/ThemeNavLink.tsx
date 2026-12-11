@@ -36,7 +36,9 @@ const ThemeNavLink: React.FC<{ globalSlug?: string; payload?: Payload }> = (prop
           gap: '8px',
           padding: '6px 16px',
           fontSize: '13px',
-          color: 'var(--theme-text)',
+          // The sidebar's own color: with a dark sidebar, the theme's body text
+          // color is unreadable there.
+          color: 'inherit',
           textDecoration: 'none',
           borderRadius: 'var(--style-radius-s)',
           transition: 'background 0.15s',

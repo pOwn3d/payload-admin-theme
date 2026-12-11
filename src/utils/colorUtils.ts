@@ -108,3 +108,25 @@ export function readableTextColor(hex: string): string {
   const onWhite = contrastRatio(luminance, 1)
   return onBlack >= onWhite ? '#000000' : '#FFFFFF'
 }
+
+/**
+ * `color`, shifted toward black or white just enough to reach `minimum` on
+ * `background`. A color that already reaches it is returned untouched.
+ */
+export function ensureContrast(color: string, background: string, minimum: number): string {
+  // `hexToRgb` reads a six-letter name as black: only shift what really is hex.
+  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i
+  if (!hex.test(color) || !hex.test(background)) return color
+  const behind = relativeLuminance(background)!
+  const reaches = (candidate: string) =>
+    contrastRatio(relativeLuminance(candidate)!, behind) >= minimum
+  if (reaches(color)) return color
+
+  const extreme = readableTextColor(background)
+  const shift = extreme === '#000000' ? darken : lighten
+  for (let step = 1; step < 50; step += 1) {
+    const candidate = shift(color, step / 50)
+    if (reaches(candidate)) return candidate
+  }
+  return extreme
+}

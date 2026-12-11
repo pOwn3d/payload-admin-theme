@@ -54,7 +54,7 @@ capability rather than a sandbox.
 - **Colors** — primary, accent and sidebar colors, with a built-in color picker field
 - **Dark mode** — three optional colors emitted under `[data-theme="dark"]`
 - **4 presets** — Blue Professional, Dark Minimal, Green Nature, Purple Creative
-- **Readable foregrounds** — primary button labels and sidebar text are the better of black/white by WCAG relative luminance, not a fixed white
+- **Readable colors** — primary button labels and sidebar text are the better of black/white by WCAG relative luminance; secondary buttons and focus outlines take a shade of your color that reaches 4.5:1 and 3:1, in light and dark mode
 - **Branding** — brand name, logo and favicon; optionally hides Payload's own logo and the `- Payload` title suffix
 - **Login page** — title, subtitle and logo rendered above the login form
 - **Custom CSS** — extra rules written from the admin panel, filtered by a blocklist
@@ -224,15 +224,15 @@ same two layers on top of its role check.
 |-------|------|--------|
 | `preset` | select | `custom` (default) or one of the four presets; a preset overrides the three color fields |
 | `brandName` | text | Prepended to `document.title`; rendered as text when `logoUrl` is empty and the plugin owns the admin graphics |
-| `primaryColor` | text (hex) | Primary and secondary buttons |
-| `accentColor` | text (hex) | Active nav marker and focus outlines |
+| `primaryColor` | text (hex) | Primary and secondary buttons (secondary ones in a readable shade of it) |
+| `accentColor` | text (hex) | Active nav marker and focus outlines (outlines in a visible shade of it) |
 | `sidebarColor` | text (hex) | Sidebar background, text and hover state |
 | `borderRadius` | number (0–50) | `--style-radius-s/m/l` |
-| `logoUrl` | text (URL) | Admin logo and icon, when the plugin owns `admin.components.graphics`. Left empty, the logo falls back to `brandName` as text while the icon renders nothing |
+| `logoUrl` | text (URL) | Admin logo and icon, when the plugin owns `admin.components.graphics` (see `replaceBranding`; the field's description says whether it does). Left empty, the logo falls back to `brandName` as text and the icon to its initial; with no name either, both show a neutral mark |
 | `faviconUrl` | text (URL) | `href` of every `link[rel="icon"]` |
-| `loginTitle`, `loginSubtitle`, `loginLogoUrl` | text (collapsible **Login Page**) | Rendered above the login form; nothing is added when all three are empty |
+| `loginTitle`, `loginSubtitle`, `loginLogoUrl` | text (collapsible **Login Page**) | Rendered above the login form; `loginLogoUrl` takes the place of the admin logo. Nothing is added when all three are empty |
 | `darkMode.primaryColor`, `.accentColor`, `.sidebarColor` | group **Dark Mode Overrides** | Same rules, scoped to `[data-theme="dark"]` |
-| `hidePayloadBranding` | checkbox | Hides `.graphic-logo` and `.graphic-icon` |
+| `hidePayloadBranding` | checkbox | Removes Payload's logo from the login page and turns its header icon (the home link) into a plain dot |
 | `customCSS` | textarea | Appended verbatim to the injected stylesheet |
 
 URL fields only accept a value starting with `/`, `https://` or `data:image/`. Color fields only
@@ -295,12 +295,12 @@ page. Every selector below exists in the stylesheets shipped by `@payloadcms/ui`
 | `primaryColor` | `.btn--style-primary:not(.btn--disabled)` * | `--bg-color`, `--hover-bg` (12% darker), `--color`, `--hover-color` |
 | `primaryColor` | `.btn--style-secondary:not(.btn--disabled)` * | `--color`, `--btn-border`, `--hover-color`, `--hover-btn-border` |
 | `accentColor` | `.nav__link-indicator` | `background-color` |
-| `accentColor` | `:focus-visible` | `outline-color` |
+| `accentColor` | `:focus-visible`, `.nav :focus-visible` | `outline-color`, shaded to 3:1 against each background |
 | `sidebarColor` | `.nav`, `.nav .nav__scroll` | `background-color` plus a contrast-picked `color` |
 | `sidebarColor` | `.nav .nav-group__toggle` | `color: inherit`, `opacity: 0.65` |
 | `sidebarColor` | `.nav .nav__link:hover`, `.nav .nav-group__toggle:hover` | `background-color` 10% lighter, `opacity: 1` |
 | `borderRadius` | `:root` | `--style-radius-s`, `-m` (+2px), `-l` (+4px) |
-| `hidePayloadBranding` | `.graphic-logo`, `.graphic-icon` | `display: none !important` |
+| `hidePayloadBranding` | `.graphic-logo`, `.graphic-icon` | logo hidden (login page included); icon drawn as a dot |
 | `customCSS` | — | appended verbatim to the same stylesheet |
 | `faviconUrl` | — | sets `href` on every `link[rel~="icon"]`, again after each navigation |
 | `brandName` | — | prepends `<brandName> — ` to `document.title`, again after each navigation |
@@ -427,7 +427,9 @@ export async function GET() {
     generateThemeCSS(theme.darkMode ?? {}, { scope: '[data-theme="dark"]' }),
     theme.customCSS,
     theme.hidePayloadBranding
-      ? '.graphic-logo,\n.graphic-icon {\n  display: none !important;\n}'
+      ? '.graphic-logo { display: none !important; }\n' +
+        '.graphic-icon { background-color: currentColor; border-radius: 50%; }\n' +
+        '.graphic-icon path { display: none !important; }'
       : '',
   ]
     .filter(Boolean)

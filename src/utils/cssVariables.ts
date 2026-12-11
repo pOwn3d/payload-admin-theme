@@ -64,7 +64,16 @@
  * halfway version of this either. The targeted rules below stay.
  */
 
-import { darken, lighten, readableTextColor } from './colorUtils.js'
+import { darken, ensureContrast, lighten, readableTextColor } from './colorUtils.js'
+
+/**
+ * Payload's `--theme-elevation-50` in each mode: of the surfaces buttons and
+ * focused controls sit on, the one that contrasts least with the colors drawn
+ * on it (the page itself, elevation 0, only does better).
+ */
+const LIGHT_SURFACE = '#f5f5f5'
+const DARK_SURFACE = '#222222'
+const DARK_SCOPE = '[data-theme="dark"]'
 
 export interface ThemeValues {
   primaryColor?: string | null
@@ -81,6 +90,11 @@ export interface ThemeCSSOptions {
    * stays plain CSS (no CSS Nesting requirement).
    */
   scope?: string
+  /**
+   * With the default scope, also write the shades that stay readable in dark
+   * mode (secondary buttons, focus outline). Default `true`.
+   */
+  darkShades?: boolean
 }
 
 /**
@@ -93,6 +107,18 @@ export function generateThemeCSS(values: ThemeValues, options: ThemeCSSOptions =
   const rootSelector = scope === '' ? ':root' : scope
   // Descendant prefix for element rules.
   const prefix = scope === '' ? '' : `${scope} `
+
+  // A color applies to both modes unless a scope says otherwise, and no single
+  // shade of it contrasts with both surfaces.
+  const modes =
+    scope === ''
+      ? [
+          { at: '', surface: LIGHT_SURFACE },
+          ...(options.darkShades === false
+            ? []
+            : [{ at: `${DARK_SCOPE} `, surface: DARK_SURFACE }]),
+        ]
+      : [{ at: prefix, surface: scope === DARK_SCOPE ? DARK_SURFACE : LIGHT_SURFACE }]
 
   const rootVars: string[] = []
   const rules: string[] = []
@@ -120,14 +146,20 @@ export function generateThemeCSS(values: ThemeValues, options: ThemeCSSOptions =
         `  --hover-color: ${onPrimary};\n` +
         `}`,
     )
-    rules.push(
-      `${prefix}.btn--style-secondary:not(.btn--disabled)${keep} {\n` +
-        `  --color: ${primary};\n` +
-        `  --btn-border: 1px solid ${primary};\n` +
-        `  --hover-color: ${primaryHover};\n` +
-        `  --hover-btn-border: 1px solid ${primaryHover};\n` +
-        `}`,
-    )
+    // Secondary buttons write the brand color as text on the page.
+    for (const { at, surface } of modes) {
+      const text = ensureContrast(primary, surface, 4.5)
+      const shaded = surface === DARK_SURFACE ? lighten(text, 0.12) : darken(text, 0.12)
+      const hover = ensureContrast(shaded, surface, 4.5)
+      rules.push(
+        `${at}.btn--style-secondary:not(.btn--disabled)${keep} {\n` +
+          `  --color: ${text};\n` +
+          `  --btn-border: 1px solid ${text};\n` +
+          `  --hover-color: ${hover};\n` +
+          `  --hover-btn-border: 1px solid ${hover};\n` +
+          `}`,
+      )
+    }
   }
 
   if (values.accentColor) {
@@ -136,7 +168,18 @@ export function generateThemeCSS(values: ThemeValues, options: ThemeCSSOptions =
     // `:focus-visible` outlines are the other place a highlight color reads as
     // an accent. Both exist in Payload's stylesheets.
     rules.push(`${prefix}.nav__link-indicator {\n  background-color: ${accent};\n}`)
-    rules.push(`${prefix}:focus-visible {\n  outline-color: ${accent};\n}`)
+    for (const { at, surface } of modes) {
+      rules.push(
+        `${at}:focus-visible {\n  outline-color: ${ensureContrast(accent, surface, 3)};\n}`,
+      )
+    }
+    // Same specificity as the dark-mode rule above, so it has to come after it.
+    if (values.sidebarColor) {
+      rules.push(
+        `${prefix}.nav :focus-visible {\n` +
+          `  outline-color: ${ensureContrast(accent, values.sidebarColor, 3)};\n}`,
+      )
+    }
   }
 
   if (values.sidebarColor) {
@@ -179,5 +222,5 @@ export function generateThemeCSS(values: ThemeValues, options: ThemeCSSOptions =
  * @see generateThemeCSS for the dark-mode variant.
  */
 export function generateCSSVariables(values: ThemeValues): string {
-  return generateThemeCSS(values)
+  return generateThemeCSS(values, { darkShades: false })
 }

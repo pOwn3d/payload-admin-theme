@@ -21,14 +21,15 @@ function resolveSlug(globalSlug: string | undefined): string {
 
 /**
  * The theme global, read again each time it is saved from this panel.
+ * `undefined` while the first read is in flight, `null` when it failed.
  */
 export function useThemeData(
   globalSlug: string | undefined,
   scope: ThemeScope,
-): AdminThemeData | null {
+): AdminThemeData | null | undefined {
   const apiRoute = useConfig()?.config?.routes?.api
   const lastSave = useDocumentEvents()?.mostRecentUpdate
-  const [theme, setTheme] = useState<AdminThemeData | null>(null)
+  const [theme, setTheme] = useState<AdminThemeData | null | undefined>(undefined)
 
   useEffect(() => {
     let current = true
@@ -40,7 +41,8 @@ export function useThemeData(
     }
 
     fetchTheme(slug, scope, apiRoute).then((data) => {
-      if (current && data) setTheme(data)
+      // A failed re-read keeps the theme already shown.
+      if (current) setTheme((previous) => data ?? previous ?? null)
     })
 
     return () => {

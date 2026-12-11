@@ -263,8 +263,53 @@ function updateAccess(
   return ({ req }) => (hasAdminRole(req.user) ? canOpenAdminPanel(req) : false)
 }
 
+/** Which of `admin.components.graphics` the plugin draws from this global. */
+export interface DrawnGraphics {
+  logo: boolean
+  icon: boolean
+}
+
+/** What the plugin would draw for these options, absent any host graphics. */
+function defaultGraphics(pluginConfig: AdminThemePluginConfig): DrawnGraphics | undefined {
+  if (pluginConfig.skipComponentInjection) return undefined
+  const drawn = pluginConfig.replaceBranding ?? Boolean(pluginConfig.faviconUrl)
+  return { logo: drawn, icon: drawn }
+}
+
+function logoUrlDescription(graphics: DrawnGraphics | undefined): { en: string; fr: string } {
+  if (!graphics) {
+    return {
+      en: 'Displayed only where the AdminBranding / AdminIcon components are registered',
+      fr: 'Affiché seulement là où les composants AdminBranding / AdminIcon sont déclarés',
+    }
+  }
+  if (graphics.logo && graphics.icon) {
+    return {
+      en: 'Image used as the admin logo (login page) and icon (header); PNG, SVG or WebP',
+      fr: 'Image utilisée comme logo (page de connexion) et icône (en-tête) ; PNG, SVG ou WebP',
+    }
+  }
+  if (graphics.icon) {
+    return {
+      en: 'Image used as the header icon; your project declares its own logo',
+      fr: "Image utilisée comme icône d'en-tête ; votre projet déclare son propre logo",
+    }
+  }
+  if (graphics.logo) {
+    return {
+      en: 'Image used as the login page logo; your project declares its own icon',
+      fr: 'Image utilisée comme logo de connexion ; votre projet déclare sa propre icône',
+    }
+  }
+  return {
+    en: 'Not displayed on this site: the admin logo is only replaced with the replaceBranding plugin option',
+    fr: "N'est pas affiché sur ce site : le logo n'est remplacé qu'avec l'option replaceBranding du plugin",
+  }
+}
+
 export function createAdminThemeGlobal(
   pluginConfig: AdminThemePluginConfig = {},
+  graphics: DrawnGraphics | undefined = defaultGraphics(pluginConfig),
 ): GlobalConfig {
   const slug = pluginConfig.globalSlug ?? 'admin-theme'
   const colorPickerPath =
@@ -323,8 +368,12 @@ export function createAdminThemeGlobal(
         },
         admin: {
           description: {
-            en: 'Name displayed in the admin panel header',
-            fr: 'Nom affiche dans l\'en-tete du panneau admin',
+            en: graphics?.logo
+              ? 'Added in front of the browser tab title, and shown as the logo when Logo URL is empty'
+              : 'Added in front of the browser tab title',
+            fr: graphics?.logo
+              ? "Ajouté devant le titre de l'onglet, et affiché comme logo quand l'URL du logo est vide"
+              : "Ajouté devant le titre de l'onglet",
           },
         },
         defaultValue: pluginConfig.brandName ?? '',
@@ -418,10 +467,7 @@ export function createAdminThemeGlobal(
         },
         validate: validateUrl,
         admin: {
-          description: {
-            en: 'URL to a custom logo image (PNG, SVG, or WebP recommended)',
-            fr: 'URL vers une image de logo personnalisee (PNG, SVG ou WebP recommande)',
-          },
+          description: logoUrlDescription(graphics),
         },
       },
       {
@@ -491,8 +537,8 @@ export function createAdminThemeGlobal(
             validate: validateUrl,
             admin: {
               description: {
-                en: 'Logo image shown on the login page (overrides brand name badge)',
-                fr: 'Image du logo affichee sur la page de connexion (remplace le badge nom de marque)',
+                en: 'Image shown above the login form, in place of the admin logo',
+                fr: 'Image affichée au-dessus du formulaire de connexion, à la place du logo admin',
               },
             },
           },
@@ -569,8 +615,8 @@ export function createAdminThemeGlobal(
         },
         admin: {
           description: {
-            en: 'Hide the default Payload logo and text in the admin UI',
-            fr: 'Masquer le logo et le texte Payload par defaut dans l\'interface admin',
+            en: 'Remove the Payload logo from the login page and turn its header icon into a plain dot',
+            fr: "Retire le logo Payload de la page de connexion et remplace son icône d'en-tête par un point",
           },
         },
         defaultValue: pluginConfig.hidePayloadBranding ?? false,

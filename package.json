@@ -79,6 +79,7 @@
     "node": ">=22"
   },
   "devDependencies": {
+    "@payloadcms/next": "^3.95.0",
     "@payloadcms/ui": "^3.95.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.3.0",
