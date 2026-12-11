@@ -100,6 +100,18 @@ describe('LoginBranding — page de connexion non authentifiee', () => {
     expect(String(warn.mock.calls[0]![0])).toContain('admin-theme')
   })
 
+  it('demande explicitement la lecture sans controle d acces', async () => {
+    // Payload 4 renverse le defaut de `overrideAccess` : sans l ecrire, la page
+    // de connexion ne verrait plus la case de masquage, reservee a l admin.
+    const findGlobal = vi.fn(async () => ({}))
+
+    await LoginBranding({ payload: { findGlobal } as unknown as Payload })
+
+    expect(findGlobal).toHaveBeenCalledWith(
+      expect.objectContaining({ overrideAccess: true }),
+    )
+  })
+
   it('rend null sans payload, comme avant', async () => {
     expect(await LoginBranding({})).toBeNull()
   })

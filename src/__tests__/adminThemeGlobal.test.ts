@@ -105,11 +105,32 @@ describe('AdminTheme — qui peut retheming l admin', () => {
     expect(canUpdate({ roles: ['editor'] }, { adminUserSlug: null })).toBe(false)
   })
 
-  it('cede la place a la regle d acces fournie par l hote', () => {
+  it('remplace le controle du role par la regle fournie par l hote', async () => {
     const pluginConfig: AdminThemePluginConfig = { access: { update: () => true } }
 
-    expect(canUpdate(adminUser({ role: 'editor' }), { pluginConfig })).toBe(true)
-    expect(canUpdate(null, { pluginConfig })).toBe(true)
+    expect(await canUpdate(adminUser({ role: 'editor' }), { pluginConfig })).toBe(true)
+  })
+
+  it('laisse la regle de l hote refuser un administrateur', async () => {
+    const pluginConfig: AdminThemePluginConfig = { access: { update: () => false } }
+
+    expect(await canUpdate(adminUser({ role: 'admin' }), { pluginConfig })).toBe(false)
+  })
+
+  it('n ouvre pas l ecriture hors du panneau admin, meme avec une regle permissive', async () => {
+    const calls: unknown[] = []
+    const pluginConfig: AdminThemePluginConfig = {
+      access: {
+        update: (args) => {
+          calls.push(args)
+          return true
+        },
+      },
+    }
+
+    expect(await canUpdate(null, { pluginConfig })).toBe(false)
+    expect(await canUpdate({ collection: 'customers', role: 'admin' }, { pluginConfig })).toBe(false)
+    expect(calls).toHaveLength(0)
   })
 
   it('laisse le theme lisible sans authentification', () => {
@@ -137,6 +158,17 @@ describe('AdminTheme — validation des champs', () => {
     expect(validate('3B82F6')).toBeTypeOf('string')
     expect(validate('#3B82F')).toBeTypeOf('string')
     expect(validate('rgb(0,0,0)')).toBeTypeOf('string')
+  })
+
+  it('dit l erreur de couleur dans la langue de l utilisateur', () => {
+    const validate = validatorOf(global, 'primaryColor') as unknown as (
+      value: string,
+      options: { req: { i18n: { language: string } } },
+    ) => string
+
+    expect(validate('blue', { req: { i18n: { language: 'fr' } } })).toMatch(/couleur hexad/)
+    expect(validate('blue', { req: { i18n: { language: 'en' } } })).toMatch(/valid hex color/)
+    expect(validate('blue', { req: { i18n: { language: 'de' } } })).toMatch(/valid hex color/)
   })
 
   it('valide aussi les couleurs du mode sombre', () => {
@@ -180,6 +212,39 @@ describe('AdminTheme — validation des champs', () => {
     expect(validate('.a { background: \\75 rl(https://evil.test/p.png); }')).toBeTypeOf('string')
     expect(validate('.a { background: ur/**/l(https://evil.test/p.png); }')).toBeTypeOf('string')
     expect(validate('@im/**/port "https://evil.test/x.css";')).toBeTypeOf('string')
+  })
+
+  it.each([
+    ['une chaine contenant "/*"', 'a{content:"/*"} body{background:url(https://tiers.test/x)}'],
+    ['un "/*" precede d une barre oblique', '.a\\/*{} body{background:url(https://tiers.test/x)}'],
+    ['un echappement suivi d un CRLF', '.a{background:u\\72\r\nl(https://tiers.test/x)}'],
+    ['un @import precede de @charset', '@charset "x/*"; @import "https://tiers.test/x.css";'],
+  ])('lit le CSS comme le navigateur : %s', (_cas, css) => {
+    expect(validatorOf(global, 'customCSS')(css)).toBeTypeOf('string')
+  })
+
+  it.each([
+    ['CR', '\r'],
+    ['FF', '\f'],
+    ['LF', '\n'],
+  ])('traite %s comme une fin de ligne apres un echappement', (_nom, fin) => {
+    expect(validatorOf(global, 'customCSS')(`.a{x:u\\72${fin}l(y)}`)).toBeTypeOf('string')
+  })
+
+  it.each(['behavior', '-ms-behavior', 'BEHAVIOR '])('refuse la propriete "%s"', (propriete) => {
+    const validate = validatorOf(global, 'customCSS')
+
+    expect(validate(`.a{${propriete}: x}`)).toBeTypeOf('string')
+    expect(validate(`.a { color: red; ${propriete}: x }`)).toBeTypeOf('string')
+    expect(validate(`.a{/* c */${propriete}: x}`)).toBeTypeOf('string')
+  })
+
+  it.each([
+    'html{scroll-behavior:smooth}',
+    '.a { overscroll-behavior: contain; overscroll-behavior-y: none }',
+    '/* Barre laterale\n * (fond clair) */\r\n.nav { color: #111; } /* fin */',
+  ])('accepte le CSS legitime %j', (css) => {
+    expect(validatorOf(global, 'customCSS')(css)).toBe(true)
   })
 })
 
@@ -478,11 +543,32 @@ describe('AdminTheme — access.admin de la collection fait foi', () => {
     expect(await updateWith(allowed)).toBe(true)
   })
 
+  it('applique access.admin avant la regle d ecriture de l hote', async () => {
+    const global = createAdminThemeGlobal({ access: { update: () => true } })
+    const update = async (allowed: boolean | Promise<boolean>) =>
+      global.access!.update!({
+        req: reqWith({ collection: 'users' }, { adminAccess: { users: () => allowed } }),
+      } as unknown as AccessArgs)
+
+    expect(await update(false)).toBe(false)
+    expect(await update(Promise.resolve(false))).toBe(false)
+    expect(await update(true)).toBe(true)
+  })
+
   it('n interroge pas access.admin pour un compte sans role admin', async () => {
     const seen = spy(true)
     const req = reqWith({ collection: 'users', role: 'editor' }, { adminAccess: { users: seen.fn } })
 
     expect(await updateWith(req)).toBe(false)
     expect(seen.calls).toHaveLength(0)
+  })
+})
+
+describe('AdminTheme — preparation de Payload 4', () => {
+  // Payload 4 versionne les globals par defaut : la table des versions serait
+  // une migration pour chaque hote, et son historique suivrait la lecture
+  // publique du global.
+  it('declare ne pas etre versionne', () => {
+    expect(createAdminThemeGlobal().versions).toBe(false)
   })
 })

@@ -5,6 +5,72 @@ All notable changes to `@consilioweb/payload-admin-theme` will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-11
+
+### Changed
+
+- **BREAKING — a custom `access.update` no longer replaces the whole check.** It replaces the `admin`
+  role check only: the user must first be able to open the admin panel (`config.admin.user`, and that
+  collection's `access.admin` when declared). A rule that let anyone else write the global — an
+  account of another auth collection, an anonymous request — is now refused. No schema change.
+- **BREAKING — Payload 3.90.0 and Node 22 are now the minimum.** The `payload` and `@payloadcms/ui`
+  peers move from `^3.79.1` to `^3.90.0`, because earlier releases are covered by published security
+  advisories; `engines.node` is `>=22`, Node 18 and 20 being out of support and never tested here.
+- The README recommends Next.js 16.
+- The README example of a custom `access.update` checks the user's collection as well as the email
+  address. If you copied the earlier one, add that check.
+- **Custom CSS validation is stricter.** The listed constructs are now looked for in the value as
+  written as well as with comments removed, so one mentioned in a comment or a string is refused.
+  If a stored stylesheet does that, reword it before the next save of the global.
+
+### Fixed
+
+- **`enabled: false` no longer removes the global from your config.** The next migration proposed to
+  drop its table, content included. It now only registers no component. If your database never had
+  the table (disabled since the start), your next `payload migrate:create` adds it.
+- The global is declared `versions: false` and the login page reads it with an explicit
+  `overrideAccess: true`, ahead of the Payload 4 defaults. Nothing changes on Payload 3.
+- **Custom routes are followed.** The theme is now fetched from the host's `routes.api` and the
+  sidebar link points into its `routes.admin`, a Next.js `basePath` included. Both URLs were fixed
+  to the defaults, so such installs got no theme and a link answering 404.
+- **The color picker field behaves like a Payload field.** Its label, description and error follow
+  the language of the logged-in user instead of French first, a refused value is explained under the
+  field, the field is disabled when the user may not write it, and the `#RGB` short form no longer
+  shows a black swatch.
+- **The theme survives navigating inside the admin.** The stylesheet is no longer removed and
+  rebuilt on each page, every favicon link is replaced (not only the first one), and the favicon and
+  the brand name in the title are put back when Next.js rewrites them.
+- **Saving the global applies it at once** in the tab that saved it, without a reload.
+- **"Revoke API key" stays red.** The primary color no longer repaints that button.
+- **The sidebar "Thème" link is readable on a dark sidebar.** It takes the sidebar's text color.
+- **"Hide Payload Branding" leaves no empty home link**, and now removes the logo from the login
+  page too.
+- **The plugin's logo and icon never render empty**: without a logo or a brand name they show a
+  neutral mark.
+- **"Login Logo URL" replaces the admin logo** on the login page instead of being added under it.
+- **Field descriptions match what the fields do**, Logo URL included: it says when it is not
+  displayed.
+- **Secondary buttons and focus outlines meet WCAG contrast** (4.5:1 and 3:1) in light and dark
+  mode, the four presets included. The color you chose is shifted only where it falls short.
+- **`scroll-behavior` and `overscroll-behavior` are accepted in Custom CSS.** The rule meant for the
+  `behavior` property also rejected them.
+
+### Documentation
+
+- Quick Start says who can save the theme (and that a blank project lets nobody), and regenerates the
+  import map. The README no longer says the theme reaches the login page, that `AdminBranding` reads
+  the global on the server, or to drop the table by hand in a project that uses migrations.
+
+### Development
+
+- Built and tested against Payload 3.95, Next.js 16.5 and Vitest 4.1.12.
+- Tests render the injected stylesheet, logo and icon, and look every class and custom property the
+  plugin writes up in the installed Payload.
+- CI and publishing no longer have a step that ran a script that did not exist; `pnpm build` already
+  checks the published files.
+- The pnpm overrides are gone, except one that keeps `dompurify`, a transitive of the admin UI, on a
+  patched version. None of this reaches a consumer.
+
 ## [0.6.1] - 2026-09-29
 
 Maintenance release. No change to the plugin's runtime code, options or schema: nothing to migrate.
@@ -490,6 +556,7 @@ the global and the custom-CSS filter, and finally renders the login-page fields.
 - Nav link in admin sidebar
 - Server-side rendering (no client-side flicker)
 
+[0.7.0]: https://github.com/pOwn3d/payload-admin-theme/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/pOwn3d/payload-admin-theme/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/pOwn3d/payload-admin-theme/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/pOwn3d/payload-admin-theme/compare/v0.4.0...v0.5.0

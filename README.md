@@ -7,28 +7,24 @@
 [![Payload](https://img.shields.io/badge/Payload-3.x-000000.svg)](https://payloadcms.com)
 
 > [!IMPORTANT]
-> **Next.js 16 + Turbopack — known Payload issue**
+> **Use Next.js 16.** The `@payloadcms/next` and `@payloadcms/ui` releases this plugin accepts do not
+> support Next.js 15.5, and Next.js 15 stops receiving security releases on 31 January 2027
+> ([support policy](https://nextjs.org/support-policy)).
 >
-> With **Next.js 16** and Turbopack (the default bundler), `next build` can fail with `createContext is not a function`. This is a [known Payload CMS issue](https://github.com/payloadcms/payload/issues/15429) ([discussion](https://github.com/payloadcms/payload/discussions/14330)), not specific to this plugin.
->
-> Workaround — in your admin page (`src/app/(payload)/admin/[[...segments]]/page.tsx`):
-> ```ts
-> export const dynamic = 'force-dynamic'
-> ```
->
-> And list your `@consilioweb/*` packages in `transpilePackages` in `next.config.ts`:
-> ```ts
-> transpilePackages: ['@consilioweb/payload-admin-theme' /* ...other @consilioweb packages */]
-> ```
->
-> Next.js 15 works without any workaround.
+> **Turbopack:** `next build` succeeded with Next.js 16.5.1 and Payload 3.90.0 and 3.95.0, with no
+> workaround. A [Payload issue](https://github.com/payloadcms/payload/issues/15429) about production
+> builds under Next.js 16 + Turbopack is still open upstream; if you hit it
+> (`createContext is not a function`), add `export const dynamic = 'force-dynamic'` to
+> `src/app/(payload)/admin/[[...segments]]/page.tsx` and list
+> `@consilioweb/payload-admin-theme` in `transpilePackages` in `next.config.ts`.
 
 ## About
 
 Payload 3 offers no supported way to recolor the admin panel short of writing SCSS and rebuilding.
 This plugin adds an `admin-theme` global whose fields — colors, border radius, logo, favicon, login
-copy, custom CSS — are compiled into a single `<style>` element injected on every admin page, with no
-rebuild. The generated rules target selectors that `@payloadcms/ui` / `@payloadcms/next` 3.7x actually
+copy, custom CSS — are applied with no rebuild: colors, radius and custom CSS are compiled into a
+single `<style>` element injected on the pages of the panel once you are logged in, not on the login
+page, which gets its own title, subtitle and logo. The generated rules target selectors that `@payloadcms/ui` / `@payloadcms/next` 3.90 to 3.95 actually
 ship, and writing the global is admin-only by default, because custom CSS is a developer-level
 capability rather than a sandbox.
 
@@ -47,6 +43,7 @@ capability rather than a sandbox.
 - [Server-Side CSS Endpoint](#server-side-css-endpoint)
 - [Database and updates](#database-and-updates)
 - [Requirements](#requirements)
+- [Upgrading from 0.6.x](#upgrading-from-06x)
 - [Upgrading from 0.3.x](#upgrading-from-03x)
 - [Upgrading from 0.2.x](#upgrading-from-02x)
 - [Uninstall](#uninstall)
@@ -58,12 +55,12 @@ capability rather than a sandbox.
 - **Colors** — primary, accent and sidebar colors, with a built-in color picker field
 - **Dark mode** — three optional colors emitted under `[data-theme="dark"]`
 - **4 presets** — Blue Professional, Dark Minimal, Green Nature, Purple Creative
-- **Readable foregrounds** — primary button labels and sidebar text are the better of black/white by WCAG relative luminance, not a fixed white
+- **Readable colors** — primary button labels and sidebar text are the better of black/white by WCAG relative luminance; secondary buttons and focus outlines take a shade of your color that reaches 4.5:1 and 3:1, in light and dark mode
 - **Branding** — brand name, logo and favicon; optionally hides Payload's own logo and the `- Payload` title suffix
 - **Login page** — title, subtitle and logo rendered above the login form
 - **Custom CSS** — extra rules written from the admin panel, filtered by a blocklist
 - **Nav link** — a sidebar link to the theme global (label hardcoded as `Thème`)
-- **Single fetch** — one request per global slug and per read scope, shared by every component through a module-level cache (no React Context, Turbopack-safe)
+- **Single fetch** — one request per global slug and per read scope, shared by every component through a module-level cache (Turbopack-safe), made again when the global is saved
 - **Validation** — hex format on every color field, URL scheme on the logo/favicon/login-logo fields, blocklist on custom CSS
 
 ## Installation
@@ -78,12 +75,12 @@ All four peer dependencies are required (none is optional since 0.3.0); a Payloa
 has them:
 
 ```bash
-pnpm add payload@^3.79.1 @payloadcms/ui@^3.79.1 react@^19.0.1 react-dom@^19.0.1
+pnpm add payload@^3.90.0 @payloadcms/ui@^3.90.0 react@^19.0.1 react-dom@^19.0.1
 ```
 
-3.79.1 is a hard floor, not a preference: earlier Payload 3 releases are vulnerable to
-GHSA-hp5w-3hxx-vmwf (pre-auth account takeover) and to the SQL injection fixed in the same round. See
-[Requirements](#requirements).
+3.90.0 is a hard floor, not a preference: earlier Payload 3 releases are covered by published
+security advisories, several of them critical. A floor does not replace updates — keep Payload on its
+latest release and watch `pnpm audit`. See [Requirements](#requirements).
 
 ## Quick Start
 
@@ -102,15 +99,45 @@ export default buildConfig({
 })
 ```
 
-The plugin adds an **Admin Theme** global (group **Settings**) where every setting can then be changed
-live. The colors passed above are the *default values* of that global's fields — once the global has
+Then regenerate the import map, so that Payload knows the plugin's components — a production build
+made with an outdated one lacks them:
+
+```bash
+pnpm payload generate:importmap
+```
+
+The plugin adds an **Admin Theme** global (group **Settings**) where every setting can then be edited.
+Saving applies the theme in that tab at once; other tabs and other users get it on their next page
+load. The colors passed above are the *default values* of that global's fields — once the global has
 been saved, the stored values are what gets applied.
+
+### Who can save the theme
+
+By default only a user whose `role` is `'admin'`, or whose `roles` contains it, may save the global.
+**A users collection with neither a `role` nor a `roles` field — the case of a blank Payload project —
+means nobody can save it.** Either add such a field (and restrict who may write it, or users could
+promote themselves), or name who may:
+
+```ts
+adminThemePlugin({
+  access: {
+    // 'users' is your `config.admin.user` collection; use the address of an account that exists.
+    update: ({ req }) =>
+      req.user?.collection === 'users' && req.user.email === 'owner@example.com',
+  },
+})
+```
+
+The plugin builds its own URLs from your config: `routes.api`, `routes.admin` and the Next.js
+`basePath` (which `withPayload` passes on) need no extra option. If you mount `ThemeNavLink` yourself,
+register it as a component entry, as in [Manual Registration](#manual-registration): it reads
+`routes.admin` from the `payload` prop Payload hands to server components.
 
 ## Configuration
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `enabled` | `boolean` | `true` | `false` returns the incoming config untouched — no global, no component |
+| `enabled` | `boolean` | `true` | `false` registers no component and changes nothing else in the admin. The global stays declared, so its table and content are not proposed for deletion by your next migration |
 | `globalSlug` | `string` | `'admin-theme'` | Slug of the global the plugin creates and every component reads |
 | `brandName` | `string` | `''` | Default value of the global's Brand Name field; also used for the title suffix when `hidePayloadBranding` is set |
 | `primaryColor` | `string` | `'#3B82F6'` | Default value of the Primary Color field |
@@ -124,7 +151,7 @@ been saved, the stored values are what gets applied.
 | `replaceBranding` | `boolean` | `true` when `faviconUrl` is set | Assign `admin.components.graphics.Logo` / `.Icon` to the components that read `logoUrl` from the global. Graphics already declared by the host are never overwritten |
 | `skipComponentInjection` | `boolean` | `false` | Create the global only — no `afterNavLinks`, no nav link, no `beforeLogin`, no `graphics`. See [Manual Registration](#manual-registration) |
 | `colorPickerComponent` | `string \| false` | `'@consilioweb/payload-admin-theme/client#ColorPickerField'` | Custom Field component for the color fields; `false` leaves them as plain text inputs |
-| `access` | `{ read?, update? }` | read: everyone, update: admin-only | Document-level access control for the global. Each is `(args: { req }) => boolean \| Promise<boolean>`. The field-level `read` guard described in [The `admin-theme` Global](#the-admin-theme-global) applies on top of `read` and is not overridable |
+| `access` | `{ read?, update? }` | read: everyone, update: admin-only | Document-level access control for the global. Each is `(args: { req }) => boolean \| Promise<boolean>`. `update` replaces the `admin` role check only: it is never called for someone who cannot open the admin panel. The field-level `read` guard described in [The `admin-theme` Global](#the-admin-theme-global) applies on top of `read` and is not overridable |
 | `themeInjectorPath` | `string` | `'@consilioweb/payload-admin-theme/rsc#ThemeInjector'` | Override the RSC marker component path (needed with `link:` packages) |
 | `themeInjectorClientPath` | `string` | `'@consilioweb/payload-admin-theme/client#ThemeInjectorClient'` | Override the client injector path (needed with `link:` packages) |
 | `loginBrandingPath` | `string` | `'@consilioweb/payload-admin-theme/rsc#LoginBranding'` | Override the login branding component path (needed with `link:` packages) |
@@ -171,7 +198,10 @@ exposes `admin.user`, who belongs to that collection. A user collection carrying
 a `roles` field never satisfies it: pass your own `access.update` there, or nobody will be able to
 save the global.
 
-Both rules are replaceable through the `access` option.
+Both rules can be changed through the `access` option, within one limit for `update`: whatever you
+pass, the user must first be able to open the admin panel — belong to `config.admin.user` and, when
+that collection declares `access.admin`, be let in by it. Your function replaces the role check, not
+that gate: anonymous requests and accounts of other auth collections cannot write the global.
 
 **Scope: one Payload instance, one look.** `admin-theme` is a Payload *global* — a single row, read
 by every admin session of the instance. There is no per-tenant, per-site or per-user variant, and
@@ -220,25 +250,26 @@ same two layers on top of its role check.
 |-------|------|--------|
 | `preset` | select | `custom` (default) or one of the four presets; a preset overrides the three color fields |
 | `brandName` | text | Prepended to `document.title`; rendered as text when `logoUrl` is empty and the plugin owns the admin graphics |
-| `primaryColor` | text (hex) | Primary and secondary buttons |
-| `accentColor` | text (hex) | Active nav marker and focus outlines |
+| `primaryColor` | text (hex) | Primary and secondary buttons (secondary ones in a readable shade of it) |
+| `accentColor` | text (hex) | Active nav marker and focus outlines (outlines in a visible shade of it) |
 | `sidebarColor` | text (hex) | Sidebar background, text and hover state |
 | `borderRadius` | number (0–50) | `--style-radius-s/m/l` |
-| `logoUrl` | text (URL) | Admin logo and icon, when the plugin owns `admin.components.graphics`. Left empty, the logo falls back to `brandName` as text while the icon renders nothing |
-| `faviconUrl` | text (URL) | `href` of `link[rel="icon"]` |
-| `loginTitle`, `loginSubtitle`, `loginLogoUrl` | text (collapsible **Login Page**) | Rendered above the login form; nothing is added when all three are empty |
+| `logoUrl` | text (URL) | Admin logo and icon, when the plugin owns `admin.components.graphics` (see `replaceBranding`; the field's description says whether it does). Left empty, the logo falls back to `brandName` as text and the icon to its initial; with no name either, both show a neutral mark |
+| `faviconUrl` | text (URL) | `href` of every `link[rel="icon"]` |
+| `loginTitle`, `loginSubtitle`, `loginLogoUrl` | text (collapsible **Login Page**) | Rendered above the login form; `loginLogoUrl` takes the place of the admin logo. Nothing is added when all three are empty |
 | `darkMode.primaryColor`, `.accentColor`, `.sidebarColor` | group **Dark Mode Overrides** | Same rules, scoped to `[data-theme="dark"]` |
-| `hidePayloadBranding` | checkbox | Hides `.graphic-logo` and `.graphic-icon` |
+| `hidePayloadBranding` | checkbox | Removes Payload's logo from the login page and turns its header icon (the home link) into a plain dot |
 | `customCSS` | textarea | Appended verbatim to the injected stylesheet |
 
 URL fields only accept a value starting with `/`, `https://` or `data:image/`. Color fields only
 accept `#RGB` or `#RRGGBB`.
 
-The theme is fetched once per full page load and kept in a module-level cache for the rest of that
-browsing session, so soft navigations reuse it: changes saved in the global appear after a hard
-reload. When that request fails — network error, or a `read` rule that denies the logged-in user —
+The theme is fetched once per full page load and kept in a module-level cache, so navigating inside
+the admin reuses it and keeps the stylesheet in place. Saving the global from the admin reads it again
+and applies it at once in that tab; other tabs and other users get it on their next page load. When that request fails — network error, or a `read` rule that denies the logged-in user —
 nothing is applied and the browser console carries `[admin-theme] Failed to fetch theme data:`; the
 failed request is dropped from the cache, so the next component mount retries it.
+The stylesheet is not removed on logout: it stays until the page is next loaded.
 
 That cache is keyed by slug **and by read scope**, because the login page and the themed admin do
 not get the same document back from the same URL. `AdminBranding` / `AdminIcon` ask for the
@@ -251,48 +282,58 @@ anyway is returned to its caller but never memoised, so the next mount re-reads 
 
 ## Custom CSS
 
-The **Custom CSS** textarea is injected verbatim into the `<style>` element the plugin adds to every
-admin page. Treat it as a developer-level capability, not as a sandbox:
+The **Custom CSS** textarea is injected verbatim into the `<style>` element the plugin adds to the
+pages of the panel once logged in — not the login page. Treat it as a developer-level capability, not as a sandbox:
 
 - writing it requires the `update` access of the global, which is **admin-only by default** — see
   [The `admin-theme` Global](#the-admin-theme-global) for exactly what that rule accepts;
 - a blocklist rejects the constructs that fetch remote resources or execute code — `@import`,
-  `url()`, `image-set()`, `expression()`, `javascript:`, `-moz-binding`, `behavior:`, `</style`,
-  `<script` — after CSS comments and `\`-escape sequences have been resolved, so `@\69 mport` and
-  `u\72 l(…)` are caught too;
+  `url()`, `image-set()`, `expression()`, `javascript:`, `-moz-binding`, the `behavior` property
+  (`scroll-behavior` and `overscroll-behavior` are fine), `</style`, `<script`;
+- that list is matched after `\`-escape sequences have been resolved (`@\69 mport` and `u\72 l(…)`
+  are caught too), on the value both as written and with comments removed: a listed construct is
+  refused even inside a comment or a string, so word your comments accordingly;
 - it does **not** stop everything CSS can do. A full-page `position: fixed` overlay is valid CSS and
   is accepted. Only give the `admin` role to people you would give a deploy key to.
 
-Set a stricter guard with the `access` option if that is not the trade-off you want:
+Replace the role check with your own rule through the `access` option if that is not the trade-off
+you want. Name the collection along with the identity: another auth collection can hold an account
+with the same email address.
 
 ```ts
 adminThemePlugin({
   access: {
-    update: ({ req }) => req.user?.email === 'owner@example.com',
+    // 'users' stands for your `config.admin.user` collection.
+    update: ({ req }) =>
+      req.user?.collection === 'users' && req.user.email === 'owner@example.com',
   },
 })
 ```
 
 ## What Gets Repainted
 
-The plugin writes a single `<style id="admin-theme-variables">` element into `<head>` on every admin
-page. Every selector below exists in the stylesheets shipped by `@payloadcms/ui` / `@payloadcms/next`
-3.7x.
+The plugin writes a single `<style id="admin-theme-variables">` element into `<head>` on the pages of
+the panel once logged in. It is not on the login page when that page is loaded: only the login
+settings, the logo and "Hide Payload Branding" act there. Every selector below exists in what
+`@payloadcms/ui` / `@payloadcms/next` 3.90 to 3.95 ship: in the admin stylesheet, except the two
+`.graphic-*` classes, which are only set in the markup of Payload's logo and icon.
 
 | Setting | Target | Declarations |
 |---------|--------|--------------|
-| `primaryColor` | `.btn--style-primary:not(.btn--disabled)` | `--bg-color`, `--hover-bg` (12% darker), `--color`, `--hover-color` |
-| `primaryColor` | `.btn--style-secondary:not(.btn--disabled)` | `--color`, `--btn-border`, `--hover-color`, `--hover-btn-border` |
+| `primaryColor` | `.btn--style-primary:not(.btn--disabled)` * | `--bg-color`, `--hover-bg` (12% darker), `--color`, `--hover-color` |
+| `primaryColor` | `.btn--style-secondary:not(.btn--disabled)` * | `--color`, `--btn-border`, `--hover-color`, `--hover-btn-border` |
 | `accentColor` | `.nav__link-indicator` | `background-color` |
-| `accentColor` | `:focus-visible` | `outline-color` |
+| `accentColor` | `:focus-visible`, `.nav :focus-visible` | `outline-color`, shaded to 3:1 against each background |
 | `sidebarColor` | `.nav`, `.nav .nav__scroll` | `background-color` plus a contrast-picked `color` |
 | `sidebarColor` | `.nav .nav-group__toggle` | `color: inherit`, `opacity: 0.65` |
 | `sidebarColor` | `.nav .nav__link:hover`, `.nav .nav-group__toggle:hover` | `background-color` 10% lighter, `opacity: 1` |
 | `borderRadius` | `:root` | `--style-radius-s`, `-m` (+2px), `-l` (+4px) |
-| `hidePayloadBranding` | `.graphic-logo`, `.graphic-icon` | `display: none !important` |
+| `hidePayloadBranding` | `.graphic-logo`, `.graphic-icon` | logo hidden (login page included); icon drawn as a dot |
 | `customCSS` | — | appended verbatim to the same stylesheet |
-| `faviconUrl` | — | sets `href` on `link[rel="icon"]` |
-| `brandName` | — | prepends `<brandName> — ` to `document.title` |
+| `faviconUrl` | — | sets `href` on every `link[rel~="icon"]`, again after each navigation |
+| `brandName` | — | prepends `<brandName> — ` to `document.title`, again after each navigation |
+
+\* Both also skip `.api-key__revoke-button`, which Payload paints red.
 
 The button rules are scoped with `:not(.btn--disabled)` on purpose. Payload encodes the disabled state
 through the same local custom properties, inside `@layer payload-default`; this stylesheet is
@@ -402,7 +443,8 @@ export async function GET() {
     return new NextResponse('/* unauthorized */', { status: 401, headers: CSS_HEADERS })
   }
 
-  const theme = await payload.findGlobal({ slug: 'admin-theme' })
+  // Written out because Payload 4 turns the default off.
+  const theme = await payload.findGlobal({ slug: 'admin-theme', overrideAccess: true })
 
   // The client injector resolves the preset before generating anything — do the same,
   // or a saved preset is ignored and the individual color fields win.
@@ -414,7 +456,9 @@ export async function GET() {
     generateThemeCSS(theme.darkMode ?? {}, { scope: '[data-theme="dark"]' }),
     theme.customCSS,
     theme.hidePayloadBranding
-      ? '.graphic-logo,\n.graphic-icon {\n  display: none !important;\n}'
+      ? '.graphic-logo { display: none !important; }\n' +
+        '.graphic-icon { background-color: currentColor; border-radius: 50%; }\n' +
+        '.graphic-icon path { display: none !important; }'
       : '',
   ]
     .filter(Boolean)
@@ -432,9 +476,9 @@ Then import it from your `custom.scss`:
 
 That `@import` is a same-origin request from an admin page, so the `payload-token` cookie travels with
 it and a logged-in admin still receives the sheet; anonymous callers, users of another auth collection
-and accounts refused by `access.admin` all get the same 401, and the login page keeps rendering its own
-branding through `LoginBranding` / `AdminBranding` (both read the global server-side, so they are
-unaffected).
+and accounts refused by `access.admin` all get the same 401. The login page keeps its own branding, which
+does not go through this route: `LoginBranding` reads the global on the server, and `AdminBranding`
+fetches the two public fields it needs from the browser.
 
 If you would rather keep the route public, do not drop the check: also destructure `user` from
 `payload.auth()` and replace the read with
@@ -469,11 +513,31 @@ performed by the client injector, not CSS a stylesheet can carry.
 
 | Package | Range | Notes |
 |---------|-------|-------|
-| `payload` | `^3.79.1` | Required peer. 3.79.1 is the first release patched against GHSA-hp5w-3hxx-vmwf (pre-auth account takeover) and the SQL injection of the same round; it is also the first one this plugin can honestly claim to run on, since the React 19 peer below rules out everything under 3.79. Developed and tested against 3.88 |
-| `@payloadcms/ui` | `^3.79.1` | Required peer — the color picker field imports `useField` from it. Kept in lockstep with `payload`, which is how Payload ships them |
-| `react`, `react-dom` | `^19.0.1` | Required peers; React 18 is not supported (`@payloadcms/ui` 3.79+ needs React 19) |
-| Node | `^18.20.2 \|\| >=20.9.0` | Aligned on Payload's own `engines` |
-| Next.js | not a peer | The plugin never imports `next`; use whatever your Payload version supports (15 and 16 for Payload 3.7x+) |
+| `payload` | `^3.90.0` | Required peer. Earlier releases are covered by published security advisories. Type-checked and tested against 3.90.0 and 3.95.0 |
+| `@payloadcms/ui` | `^3.90.0` | Required peer — the color picker field imports `useField` from it. Kept in lockstep with `payload`, which is how Payload ships them |
+| `react`, `react-dom` | `^19.0.1` | Required peers; React 18 is not supported. Recent `@payloadcms/ui` releases ask for a later patch (3.95: `~19.0.9`, `~19.1.10`, `~19.2.9` or `^19.3.1`) |
+| Node | `>=22` | The CI runs 22 and 24. Payload may ask for more: 3.94 and later need `^22.23.5`, `^24.22.3` or `>=26.13.1` |
+| Next.js | not a peer | The plugin never imports `next`; use 16, in a version your `@payloadcms/next` accepts |
+
+## Upgrading from 0.6.x
+
+**No schema change** for an install running the plugin: checked with `payload migrate:create` on a
+migrated SQLite database, which finds nothing to do.
+
+**If you run with `enabled: false`**, the global is now declared anyway. A database that already has
+its table needs nothing (and the table is no longer proposed for deletion). If it never had one, your
+next `payload migrate:create` adds it: apply that migration before opening the admin. A global of your
+own using the same slug would now clash — pass another `globalSlug`.
+
+**Breaking:** a custom `access.update` is now called only for users who can open the admin panel. If
+yours let anyone else write the global — a service account in another auth collection, for instance —
+that request is now refused: give the caller an account in `config.admin.user`. Server code using the
+local API with `overrideAccess: true` is unaffected.
+
+**Breaking:** `payload` and `@payloadcms/ui` must be 3.90.0 or later, and Node 22 or later. Update
+them before this plugin.
+
+Custom CSS validation also changed: see [Custom CSS](#custom-css) before your next save.
 
 ## Upgrading from 0.3.x
 
@@ -537,8 +601,21 @@ that is no longer installed.
 
 ### Data cleanup (optional)
 
-The `admin-theme` global stays in your database after uninstall. It is one row and it harms nothing,
-but to remove it:
+The `admin-theme` global stays in your database after uninstall. It is one row and it harms nothing.
+
+**SQLite and PostgreSQL, with migrations** (the usual case): once the plugin is out of your config,
+let Payload write the removal and apply it, so that your migration history and your database agree:
+
+```bash
+pnpm payload migrate:create remove-admin-theme   # check that it only drops admin_theme
+pnpm payload migrate
+```
+
+**Do not drop the table by hand in such a project**: the next generated migration would still drop it,
+and would then fail on a table that no longer exists.
+
+The statements below are only for a database kept up to date without migrations (`push`), and for
+MongoDB, which has no table to migrate.
 
 **SQLite:**
 ```sql

@@ -27,6 +27,18 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } | nul
 }
 
 /**
+ * The value to hand an `<input type="color">`: it only understands `#rrggbb`
+ * and paints anything else black, the `#RGB` short form included.
+ */
+export function toPickerValue(value: string | null | undefined): string {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value ?? '')
+  if (!match) return '#000000'
+  const digits = match[1]!
+  const full = digits.length === 3 ? digits.replace(/./g, '$&$&') : digits
+  return `#${full.toLowerCase()}`
+}
+
+/**
  * Lighten a hex color by a given amount (0-1)
  */
 export function lighten(hex: string, amount: number): string {
@@ -95,4 +107,26 @@ export function readableTextColor(hex: string): string {
   const onBlack = contrastRatio(luminance, 0)
   const onWhite = contrastRatio(luminance, 1)
   return onBlack >= onWhite ? '#000000' : '#FFFFFF'
+}
+
+/**
+ * `color`, shifted toward black or white just enough to reach `minimum` on
+ * `background`. A color that already reaches it is returned untouched.
+ */
+export function ensureContrast(color: string, background: string, minimum: number): string {
+  // `hexToRgb` reads a six-letter name as black: only shift what really is hex.
+  const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i
+  if (!hex.test(color) || !hex.test(background)) return color
+  const behind = relativeLuminance(background)!
+  const reaches = (candidate: string) =>
+    contrastRatio(relativeLuminance(candidate)!, behind) >= minimum
+  if (reaches(color)) return color
+
+  const extreme = readableTextColor(background)
+  const shift = extreme === '#000000' ? darken : lighten
+  for (let step = 1; step < 50; step += 1) {
+    const candidate = shift(color, step / 50)
+    if (reaches(candidate)) return candidate
+  }
+  return extreme
 }

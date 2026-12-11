@@ -6,20 +6,28 @@ describe('resolveLabel', () => {
     expect(resolveLabel('Primary Color')).toEqual({ text: 'Primary Color', locale: null })
   })
 
-  it('lit le francais en premier, comme le faisait l expression inline', () => {
-    expect(resolveLabel({ en: 'Primary Color', fr: 'Couleur principale' })).toEqual({
-      text: 'Couleur principale',
-      locale: 'fr',
-    })
+  it('lit la langue demandee', () => {
+    const record = { en: 'Primary Color', fr: 'Couleur principale' }
+
+    expect(resolveLabel(record, 'fr')).toEqual({ text: 'Couleur principale', locale: 'fr' })
+    expect(resolveLabel(record, 'en')).toEqual({ text: 'Primary Color', locale: 'en' })
   })
 
-  it('retombe sur l anglais quand le francais manque ou est vide', () => {
-    expect(resolveLabel({ en: 'Primary Color' })).toEqual({
+  it('retombe sur la langue de repli du panneau, puis sur l anglais', () => {
+    expect(resolveLabel({ en: 'Primary Color' }, 'fr')).toEqual({
       text: 'Primary Color',
       locale: 'en',
     })
-    expect(resolveLabel({ en: 'Primary Color', fr: '' })).toEqual({
+    expect(resolveLabel({ en: 'Primary Color', fr: '' }, 'fr')).toEqual({
       text: 'Primary Color',
+      locale: 'en',
+    })
+    expect(resolveLabel({ en: 'Color', fr: 'Couleur' }, 'de', 'fr')).toEqual({
+      text: 'Couleur',
+      locale: 'fr',
+    })
+    expect(resolveLabel({ en: 'Color', fr: 'Couleur' }, 'de')).toEqual({
+      text: 'Color',
       locale: 'en',
     })
   })
@@ -58,7 +66,7 @@ describe('colorPickerLabel — nom accessible de la pastille de couleur', () => 
   })
 
   it('boucle avec resolveLabel sur les labels reels du global', () => {
-    const { text, locale } = resolveLabel({ en: 'Accent Color', fr: 'Couleur d accentuation' })
+    const { text, locale } = resolveLabel({ en: 'Accent Color', fr: 'Couleur d accentuation' }, 'fr')
 
     expect(colorPickerLabel(text, locale)).toBe(
       'Couleur d accentuation — selecteur de couleur',

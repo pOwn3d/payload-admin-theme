@@ -10,10 +10,17 @@ const CSS_DANGEROUS_PATTERNS = [
   /expression\s*\(/i,
   /javascript\s*:/i,
   /-moz-binding/i,
-  /behavior\s*:/i,
+  // The `behavior` property only (vendor prefix included), not `scroll-behavior`
+  // or `overscroll-behavior`.
+  /(?<![a-z0-9-])(?:-[a-z]+-)?behavior\s*:/i,
   /<\/style/i,
   /<script/i,
 ]
+
+/** Line endings as the CSS preprocessor sees them: CRLF, CR and FF are one LF. */
+function normalizeCssNewlines(value: string): string {
+  return value.replace(/\r\n?|\f/g, '\n')
+}
 
 /**
  * Resolve CSS escape sequences before scanning.
@@ -160,10 +167,15 @@ const readableByAdminPanelUsers: FieldAccess = ({ req }) => canOpenAdminPanel(re
 /** Spread onto every field with no anonymous reader. */
 const adminPanelOnly = { access: { read: readableByAdminPanelUsers } }
 
-function validateHexColor(value: string | null | undefined): string | true {
+function validateHexColor(
+  value: string | null | undefined,
+  options?: { req?: { i18n?: { language?: string } } },
+): string | true {
   if (!value) return true
   if (!HEX_COLOR_REGEX.test(value)) {
-    return 'Must be a valid hex color (e.g. #FFF or #3B82F6)'
+    return options?.req?.i18n?.language === 'fr'
+      ? 'Saisissez une couleur hexadécimale valide (ex. : #FFF ou #3B82F6)'
+      : 'Must be a valid hex color (e.g. #FFF or #3B82F6)'
   }
   return true
 }
@@ -199,12 +211,10 @@ function validateUrl(value: string | null | undefined): string | true {
  *     leaks form content one character per request, and `@import` pulls a
  *     remote stylesheet into an authenticated page on every load. The nine
  *     patterns above are exactly the constructs that can reach the network or
- *     execute, and `stripCssComments` + `decodeCssEscapes` close the two
- *     bypasses that made an earlier version of them cosmetic (`\/*…*\/` and
- *     `u\72 l(`). And `access.update` is a *replaceable* option
- *     (`pluginConfig.access?.update` below): a host that widens it — the README
- *     documents doing exactly that — is left with this filter as the only
- *     remaining layer. Removing it would be a strict regression.
+ *     execute, and they are matched on text read the way the CSS preprocessor
+ *     reads it (see `validateCSS`). And the role check of `access.update` is *replaceable*
+ *     (`updateAccess` below): a host rule can open the field to any admin-panel
+ *     account, which leaves this filter as the only remaining layer. Removing it would be a strict regression.
  *
  * (b) REPLACING IT WITH A POSTCSS ALLOWLIST. Two costs, no demonstrated gain.
  *     `validate` runs on the server at write time, so postcss would have to
@@ -222,17 +232,84 @@ function validateUrl(value: string | null | undefined): string | true {
  */
 function validateCSS(value: string | null | undefined): string | true {
   if (!value) return true
-  const normalized = decodeCssEscapes(stripCssComments(value))
+  const source = normalizeCssNewlines(value)
+  // Both readings are scanned. Telling a real comment from `/*` inside a string
+  // takes a tokenizer, so the value is checked as written, and once more without
+  // comments for a word split by one.
+  const readings = [source, stripCssComments(source)].map(decodeCssEscapes)
   for (const pattern of CSS_DANGEROUS_PATTERNS) {
-    if (pattern.test(normalized)) {
+    if (readings.some((reading) => pattern.test(reading))) {
       return `CSS contains a disallowed pattern: ${pattern.source}`
     }
   }
   return true
 }
 
+/**
+ * Document-level `update` rule.
+ *
+ * `canOpenAdminPanel` always applies: writing the stylesheet must never be open
+ * to someone the field `read` guard would turn away. A host rule therefore
+ * replaces the `admin` role check only, and is not called for anyone else.
+ */
+function updateAccess(
+  hostRule: NonNullable<AdminThemePluginConfig['access']>['update'],
+): NonNullable<NonNullable<GlobalConfig['access']>['update']> {
+  if (hostRule) {
+    return async (args) => (await canOpenAdminPanel(args.req)) && hostRule(args)
+  }
+  // The role check runs first: it is sync and free, and it keeps a
+  // host-supplied `access.admin` off the path for callers rejected anyway.
+  return ({ req }) => (hasAdminRole(req.user) ? canOpenAdminPanel(req) : false)
+}
+
+/** Which of `admin.components.graphics` the plugin draws from this global. */
+export interface DrawnGraphics {
+  logo: boolean
+  icon: boolean
+}
+
+/** What the plugin would draw for these options, absent any host graphics. */
+function defaultGraphics(pluginConfig: AdminThemePluginConfig): DrawnGraphics | undefined {
+  if (pluginConfig.skipComponentInjection) return undefined
+  const drawn = pluginConfig.replaceBranding ?? Boolean(pluginConfig.faviconUrl)
+  return { logo: drawn, icon: drawn }
+}
+
+function logoUrlDescription(graphics: DrawnGraphics | undefined): { en: string; fr: string } {
+  if (!graphics) {
+    return {
+      en: 'Displayed only where the AdminBranding / AdminIcon components are registered',
+      fr: 'Affiché seulement là où les composants AdminBranding / AdminIcon sont déclarés',
+    }
+  }
+  if (graphics.logo && graphics.icon) {
+    return {
+      en: 'Image used as the admin logo (login page) and icon (header); PNG, SVG or WebP',
+      fr: 'Image utilisée comme logo (page de connexion) et icône (en-tête) ; PNG, SVG ou WebP',
+    }
+  }
+  if (graphics.icon) {
+    return {
+      en: 'Image used as the header icon; your project declares its own logo',
+      fr: "Image utilisée comme icône d'en-tête ; votre projet déclare son propre logo",
+    }
+  }
+  if (graphics.logo) {
+    return {
+      en: 'Image used as the login page logo; your project declares its own icon',
+      fr: 'Image utilisée comme logo de connexion ; votre projet déclare sa propre icône',
+    }
+  }
+  return {
+    en: 'Not displayed on this site: the admin logo is only replaced with the replaceBranding plugin option',
+    fr: "N'est pas affiché sur ce site : le logo n'est remplacé qu'avec l'option replaceBranding du plugin",
+  }
+}
+
 export function createAdminThemeGlobal(
   pluginConfig: AdminThemePluginConfig = {},
+  graphics: DrawnGraphics | undefined = defaultGraphics(pluginConfig),
 ): GlobalConfig {
   const slug = pluginConfig.globalSlug ?? 'admin-theme'
   const colorPickerPath =
@@ -254,17 +331,13 @@ export function createAdminThemeGlobal(
         fr: 'Parametres',
       },
     },
+    // Never versioned, said out loud because Payload 4 versions globals by
+    // default: that would owe every host a migration, and the history would
+    // be as publicly readable as the global.
+    versions: false,
     access: {
       read: pluginConfig.access?.read ?? (() => true),
-      update: pluginConfig.access?.update ?? (({ req }) => {
-        // Same gate as the field-level `read` above, on purpose: writing the
-        // stylesheet must never be open to someone the read guard would turn
-        // away. The role check runs first — it is sync and free, and it keeps
-        // a host-supplied `access.admin` off the path for callers who are
-        // rejected anyway.
-        if (!hasAdminRole(req.user)) return false
-        return canOpenAdminPanel(req)
-      }),
+      update: updateAccess(pluginConfig.access?.update),
     },
     fields: [
       {
@@ -299,8 +372,12 @@ export function createAdminThemeGlobal(
         },
         admin: {
           description: {
-            en: 'Name displayed in the admin panel header',
-            fr: 'Nom affiche dans l\'en-tete du panneau admin',
+            en: graphics?.logo
+              ? 'Added in front of the browser tab title, and shown as the logo when Logo URL is empty'
+              : 'Added in front of the browser tab title',
+            fr: graphics?.logo
+              ? "Ajouté devant le titre de l'onglet, et affiché comme logo quand l'URL du logo est vide"
+              : "Ajouté devant le titre de l'onglet",
           },
         },
         defaultValue: pluginConfig.brandName ?? '',
@@ -394,10 +471,7 @@ export function createAdminThemeGlobal(
         },
         validate: validateUrl,
         admin: {
-          description: {
-            en: 'URL to a custom logo image (PNG, SVG, or WebP recommended)',
-            fr: 'URL vers une image de logo personnalisee (PNG, SVG ou WebP recommande)',
-          },
+          description: logoUrlDescription(graphics),
         },
       },
       {
@@ -467,8 +541,8 @@ export function createAdminThemeGlobal(
             validate: validateUrl,
             admin: {
               description: {
-                en: 'Logo image shown on the login page (overrides brand name badge)',
-                fr: 'Image du logo affichee sur la page de connexion (remplace le badge nom de marque)',
+                en: 'Image shown above the login form, in place of the admin logo',
+                fr: 'Image affichée au-dessus du formulaire de connexion, à la place du logo admin',
               },
             },
           },
@@ -545,8 +619,8 @@ export function createAdminThemeGlobal(
         },
         admin: {
           description: {
-            en: 'Hide the default Payload logo and text in the admin UI',
-            fr: 'Masquer le logo et le texte Payload par defaut dans l\'interface admin',
+            en: 'Remove the Payload logo from the login page and turn its header icon into a plain dot',
+            fr: "Retire le logo Payload de la page de connexion et remplace son icône d'en-tête par un point",
           },
         },
         defaultValue: pluginConfig.hidePayloadBranding ?? false,

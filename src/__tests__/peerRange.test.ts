@@ -3,20 +3,19 @@ import pkgRaw from '../../package.json?raw'
 import readme from '../../README.md?raw'
 
 /**
- * La plage de peer dependency est une consigne d installation : `^3.0.0`
- * autorisait npm/pnpm a resoudre un `payload` d avant 3.79.1, vulnerable a une
- * prise de controle de compte pre-authentification (GHSA-hp5w-3hxx-vmwf) et a
- * une injection SQL. Elle etait de surcroit fausse — le plugin declare
- * `react@^19.0.1`, or `@payloadcms/ui` n est passe a React 19 qu en 3.79.
+ * La plage de peer dependency est une consigne d installation : un plancher
+ * trop bas laisse npm/pnpm resoudre sans avertir un `payload` couvert par des
+ * avis de securite, dont plusieurs critiques sous la 3.90.0.
  */
 
 const pkg = JSON.parse(pkgRaw) as {
+  engines: Record<string, string>
   devDependencies: Record<string, string>
   peerDependencies: Record<string, string>
 }
 
-/** Premiere version publiee a la fois corrigee et native React 19. */
-const FLOOR = [3, 79, 1] as const
+/** Premiere version hors des avis publies sur `payload`. */
+const FLOOR = [3, 90, 0] as const
 
 /** Plus petite version qu une plage `^x.y.z` laisse installer. */
 function lowerBound(range: string): number[] {
@@ -34,7 +33,7 @@ function isAtLeastFloor(range: string): boolean {
 
 describe('peerDependencies — plancher Payload', () => {
   it.each(['payload', '@payloadcms/ui'])(
-    'refuse une resolution de "%s" anterieure a 3.79.1',
+    'refuse une resolution de "%s" anterieure a 3.90.0',
     (name) => {
       const range = pkg.peerDependencies[name]
 
@@ -88,5 +87,18 @@ describe('peerDependencies — plancher Payload', () => {
         `le README propose d installer ${name}@${range}`,
       ).toBe(true)
     }
+  })
+})
+
+describe('engines — plancher Node', () => {
+  it('n annonce aucune version de Node que la CI ne teste pas', () => {
+    // La CI joue 22 et 24 ; 18 et 20 sont en fin de vie.
+    expect(pkg.engines.node).toBe('>=22')
+  })
+
+  it('annonce la meme plage dans le tableau Requirements du README', () => {
+    const requirements = readme.slice(readme.indexOf('\n## Requirements\n'))
+
+    expect(requirements).toContain(`| Node | \`${pkg.engines.node}\` |`)
   })
 })

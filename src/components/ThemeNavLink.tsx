@@ -1,4 +1,6 @@
 import React from 'react'
+import { formatAdminURL } from 'payload/shared'
+import type { Payload } from 'payload'
 
 /**
  * ThemeNavLink — RSC rendered in `admin.components.afterNavLinks`.
@@ -12,20 +14,31 @@ import React from 'react'
  *
  * The props are destructured INSIDE the try for the same reason as
  * ThemeInjector: parameter destructuring runs before the body.
+ *
+ * `payload` is the server prop Payload hands to `afterNavLinks` entries; it
+ * carries the host's `routes.admin`. This is a plain anchor, so a Next
+ * `basePath` has to be written into the href.
  */
-const ThemeNavLink: React.FC<{ globalSlug?: string }> = (props) => {
+const ThemeNavLink: React.FC<{ globalSlug?: string; payload?: Payload }> = (props) => {
   try {
-    const { globalSlug = 'admin-theme' } = props
+    const { globalSlug = 'admin-theme', payload } = props
+    const href = formatAdminURL({
+      adminRoute: payload?.config?.routes?.admin ?? '/admin',
+      includeBasePath: true,
+      path: `/globals/${globalSlug}`,
+    })
     return (
       <a
-        href={`/admin/globals/${globalSlug}`}
+        href={href}
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
           padding: '6px 16px',
           fontSize: '13px',
-          color: 'var(--theme-text)',
+          // The sidebar's own color: with a dark sidebar, the theme's body text
+          // color is unreadable there.
+          color: 'inherit',
           textDecoration: 'none',
           borderRadius: 'var(--style-radius-s)',
           transition: 'background 0.15s',

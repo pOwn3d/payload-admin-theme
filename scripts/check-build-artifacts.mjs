@@ -27,6 +27,8 @@ const mustBeClient = [
   'dist/utils/cssVariables.js',
   'dist/utils/presets.js',
   'dist/utils/themeCache.js',
+  'dist/utils/useThemeData.js',
+  'dist/utils/headBranding.js',
 ]
 
 /**

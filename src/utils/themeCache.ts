@@ -1,3 +1,4 @@
+import { formatAdminURL } from 'payload/shared'
 import type { AdminThemeData } from '../types.js'
 
 /**
@@ -68,10 +69,13 @@ export function isTruncatedThemeResponse(data: unknown): boolean {
  *
  * `scope` defaults to `full`, the conservative side: an unlabelled caller gets
  * truncation detection rather than a silently incomplete cache hit.
+ *
+ * `apiRoute` is the host's `routes.api`; a Next `basePath` is added on top of it.
  */
 export function fetchTheme(
   slug: string,
   scope: ThemeScope = 'full',
+  apiRoute = '/api',
 ): Promise<AdminThemeData | null> {
   const key = cacheKey(slug, scope)
 
@@ -81,7 +85,8 @@ export function fetchTheme(
   const pending = cachePromises.get(key)
   if (pending) return pending
 
-  const promise = fetch(`/api/globals/${slug}`, { credentials: 'include' })
+  const url = formatAdminURL({ apiRoute, path: `/globals/${slug}` })
+  const promise: Promise<AdminThemeData | null> = fetch(url, { credentials: 'include' })
     .then((r) => {
       if (r.ok) return r.json()
       throw new Error(`HTTP ${r.status}`)
@@ -89,6 +94,8 @@ export function fetchTheme(
     .then((data: AdminThemeData) => {
       // Hand the answer to the current caller, but do not memoise a document
       // that came back stripped: the next caller may well be authenticated.
+      // Same for one requested before an invalidation: it predates the save.
+      if (cachePromises.get(key) !== promise) return data
       if (scope === 'full' && isTruncatedThemeResponse(data)) {
         cachePromises.delete(key) // Allow a real read once a session exists
         return data

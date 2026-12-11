@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { generateCSSVariables, generateThemeCSS } from '../utils/cssVariables.js'
-import { relativeLuminance } from '../utils/colorUtils.js'
+import { contrastRatio, relativeLuminance } from '../utils/colorUtils.js'
 
 const DARK_SCOPE = '[data-theme="dark"]'
 
@@ -77,7 +78,11 @@ describe('generateThemeCSS — accent et barre laterale', () => {
     expect(css).toContain('.nav__link-indicator')
     expect(css).toContain(':focus-visible')
     expect(declaration(css, 'background-color')).toBe('#0EA5E9')
-    expect(declaration(css, 'outline-color')).toBe('#0EA5E9')
+    // 2.5:1 on a light panel as chosen: the outline takes a darker shade of it,
+    // just enough to reach 3:1 on Payload's grey panels.
+    const outline = relativeLuminance(declaration(css, 'outline-color')!)!
+    expect(outline).toBeLessThan(relativeLuminance('#0EA5E9')!)
+    expect(contrastRatio(outline, relativeLuminance('#f5f5f5')!)).toBeGreaterThanOrEqual(3)
   })
 
   it('peint le fond de la nav et force une couleur de texte lisible dessus', () => {
@@ -204,5 +209,33 @@ describe('generateCSSVariables', () => {
 
   it('reste vide quand le theme n est pas configure', () => {
     expect(generateCSSVariables({})).toBe('')
+  })
+})
+
+describe('generateThemeCSS — Payload destructive buttons', () => {
+  /** Does any generated rule apply to a button carrying these classes? */
+  function repaints(css: string, classes: string): boolean {
+    const button = document.createElement('button')
+    button.className = classes
+    document.body.appendChild(button)
+    document.documentElement.setAttribute('data-theme', 'dark')
+    const selectors = [...css.matchAll(/^([^\s{}][^{}]*?)\s*\{/gm)].map((match) => match[1]!)
+    const hit = selectors.some((selector) => button.matches(selector))
+    button.remove()
+    return hit
+  }
+
+  const css = [
+    generateThemeCSS({ primaryColor: '#2563eb' }),
+    generateThemeCSS({ primaryColor: '#2563eb' }, { scope: '[data-theme="dark"]' }),
+  ].join('\n\n')
+
+  it('still repaints ordinary buttons', () => {
+    expect(repaints(css, 'btn btn--style-primary')).toBe(true)
+    expect(repaints(css, 'btn btn--style-secondary')).toBe(true)
+  })
+
+  it('leaves the red "Revoke API key" button alone', () => {
+    expect(repaints(css, 'btn btn--style-secondary api-key__revoke-button')).toBe(false)
   })
 })

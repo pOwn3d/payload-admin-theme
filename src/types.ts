@@ -1,5 +1,9 @@
 export interface AdminThemePluginConfig {
-  /** Enable/disable the plugin (default: true) */
+  /**
+   * Enable/disable the plugin (default: true). `false` still declares the
+   * global, so that the database schema does not change, and registers no
+   * component.
+   */
   enabled?: boolean
 
   /** Global slug (default: 'admin-theme') */
@@ -33,7 +37,7 @@ export interface AdminThemePluginConfig {
    * Override the ThemeInjector component path.
    * Required for symlinked/local development (link: in package.json).
    * Set to a local project path like '@/components/admin/ThemeInjector#ThemeInjector'
-   * that re-exports from '@consilioweb/payload-admin-theme/client'.
+   * that re-exports from '@consilioweb/payload-admin-theme/rsc'.
    *
    * When installed from npm (not symlinked), the default path works fine.
    * Default: '@consilioweb/payload-admin-theme/rsc#ThemeInjector'
@@ -96,7 +100,9 @@ export interface AdminThemePluginConfig {
 
   /**
    * Custom access control for the AdminTheme global.
-   * Allows overriding the default update access (admin role only).
+   * `update` replaces the default `admin` role check. It is only called for a
+   * user who can open the admin panel (`config.admin.user` and that collection's
+   * `access.admin`); everyone else is refused before it runs.
    */
   access?: {
     read?: (args: { req: any }) => boolean | Promise<boolean>

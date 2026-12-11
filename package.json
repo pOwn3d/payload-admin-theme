@@ -1,6 +1,6 @@
 {
   "name": "@consilioweb/payload-admin-theme",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "packageManager": "pnpm@11.25.0",
   "description": "Payload CMS plugin — customize admin panel appearance with theming, branding, and CSS variables",
   "type": "module",
@@ -70,21 +70,24 @@
   "author": "ConsilioWEB <contact@consilioweb.fr> (https://consilioweb.fr)",
   "license": "MIT",
   "peerDependencies": {
-    "@payloadcms/ui": "^3.79.1",
-    "payload": "^3.79.1",
+    "@payloadcms/ui": "^3.90.0",
+    "payload": "^3.90.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1"
   },
   "engines": {
-    "node": "^18.20.2 || >=20.9.0"
+    "node": ">=22"
   },
   "devDependencies": {
-    "@payloadcms/ui": "^3.88.0",
+    "@payloadcms/next": "^3.95.0",
+    "@payloadcms/ui": "^3.95.0",
     "@types/react": "^19.2.18",
-    "next": "^15.5.25",
-    "payload": "^3.88.0",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^27.4.0",
+    "next": "^16.5.1",
+    "payload": "^3.95.0",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

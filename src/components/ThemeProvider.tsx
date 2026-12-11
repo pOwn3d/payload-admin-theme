@@ -1,10 +1,11 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect } from 'react'
 import { AdminThemeErrorBoundary } from './ErrorBoundary.js'
 import { generateThemeCSS } from '../utils/cssVariables.js'
 import { getPresetColors } from '../utils/presets.js'
-import { fetchTheme } from '../utils/themeCache.js'
+import { applyHeadBranding } from '../utils/headBranding.js'
+import { useThemeData } from '../utils/useThemeData.js'
 import type { AdminThemeData } from '../types.js'
 
 /**
@@ -45,26 +46,10 @@ function resolveColors(theme: AdminThemeData) {
 const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
   globalSlug,
 }) => {
-  const [theme, setTheme] = useState<AdminThemeData | null>(null)
-
-  useEffect(() => {
-    // The slug comes from clientProps when the plugin registers this component.
-    // The [data-admin-theme-slug] marker rendered by the RSC wrapper is the
-    // fallback for hosts that mount this component themselves.
-    let slug = globalSlug ?? 'admin-theme'
-    if (!globalSlug) {
-      const el = document.querySelector('[data-admin-theme-slug]')
-      const fromDom = el?.getAttribute('data-admin-theme-slug')
-      if (fromDom) slug = fromDom
-    }
-
-    // 'full' scope: this component only ever mounts inside an authenticated
-    // admin session (afterNavLinks), and it needs the fields the anonymous
-    // read is stripped of — customCSS, colors, borderRadius, faviconUrl.
-    fetchTheme(slug, 'full').then((data) => {
-      if (data) setTheme(data)
-    })
-  }, [globalSlug])
+  // 'full' scope: this component only ever mounts inside an authenticated
+  // admin session (afterNavLinks), and it needs the fields the anonymous
+  // read is stripped of — customCSS, colors, borderRadius, faviconUrl.
+  const theme = useThemeData(globalSlug, 'full')
 
   useEffect(() => {
     if (!theme) return
@@ -97,8 +82,10 @@ const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
       const darkCSS = generateThemeCSS(
         {
           primaryColor: dark.primaryColor,
-          accentColor: dark.accentColor,
-          sidebarColor: dark.sidebarColor,
+          // The sidebar focus outline depends on both: complete the pair with
+          // the light value when only one of them is overridden.
+          accentColor: dark.accentColor || (dark.sidebarColor ? accentColor : undefined),
+          sidebarColor: dark.sidebarColor || (dark.accentColor ? sidebarColor : undefined),
         },
         { scope: '[data-theme="dark"]' },
       )
@@ -112,44 +99,23 @@ const ThemeInjectorClientInner: React.FC<{ globalSlug?: string }> = ({
 
     // Hide Payload branding if configured.
     // `.graphic-logo` and `.graphic-icon` are the classes carried by Payload's
-    // own PayloadLogo / PayloadIcon SVGs. The previously targeted
-    // `.nav__brand` and `.payload-icon` do not exist in Payload 3.
+    // own PayloadLogo / PayloadIcon SVGs. The icon is the only content of the
+    // header's home link, so it is turned into a plain dot rather than removed.
     if (theme.hidePayloadBranding) {
       blocks.push(
         '/* Hide Payload branding */\n' +
-          '.graphic-logo,\n.graphic-icon {\n  display: none !important;\n}',
+          '.graphic-logo {\n  display: none !important;\n}\n' +
+          '.graphic-icon {\n  background-color: currentColor;\n  border-radius: 50%;\n}\n' +
+          '.graphic-icon path {\n  display: none !important;\n}',
       )
     }
 
-    // Update favicon if configured
-    if (theme.faviconUrl) {
-      let faviconLink = document.querySelector(
-        'link[rel="icon"]',
-      ) as HTMLLinkElement | null
-      if (!faviconLink) {
-        faviconLink = document.createElement('link')
-        faviconLink.rel = 'icon'
-        document.head.appendChild(faviconLink)
-      }
-      faviconLink.href = theme.faviconUrl
-    }
+    applyHeadBranding({ faviconUrl: theme.faviconUrl, brandName: theme.brandName })
 
-    // Update document title with brand name
-    if (theme.brandName) {
-      const currentTitle = document.title
-      // Only prepend if not already present
-      if (!currentTitle.includes(theme.brandName)) {
-        document.title = `${theme.brandName} — ${currentTitle}`
-      }
-    }
-
+    // The stylesheet stays when this component unmounts: navigating inside the
+    // admin remounts it, and removing the sheet left each new page unthemed
+    // until the next effect ran.
     styleEl.textContent = blocks.join('\n\n')
-
-    // Cleanup on unmount
-    return () => {
-      const el = document.getElementById(styleId)
-      if (el) el.remove()
-    }
   }, [theme])
 
   return null

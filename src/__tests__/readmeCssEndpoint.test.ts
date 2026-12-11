@@ -45,6 +45,11 @@ describe('README — la route CSS documentee ne rouvre pas la fuite anonyme', ()
     expect(read).toBeGreaterThan(gate)
   })
 
+  it('ecrit `overrideAccess: true` au lieu de compter sur le defaut', () => {
+    // Le defaut change en Payload 4 : la route copiee perdrait les couleurs.
+    expect(route).toMatch(/findGlobal\(\{[^}]*overrideAccess: true/)
+  })
+
   it('rappelle pourquoi la garde de champ ne couvre pas cette route', () => {
     expect(endpoint).toContain('overrideAccess: true')
     expect(endpoint).toContain('#which-fields-an-anonymous-request-gets-back')
