@@ -199,11 +199,45 @@ describe('adminThemePlugin — global et titre de page', () => {
 })
 
 describe('adminThemePlugin — desactivation et immutabilite', () => {
-  it('ne touche a rien quand le plugin est desactive', () => {
-    const config = apply({ enabled: false, faviconUrl: '/favicon.ico' })
+  it('garde le global quand le plugin est desactive, et n injecte aucun composant', () => {
+    // Retirer le global de la config ferait proposer par la migration suivante
+    // la suppression de sa table, contenu compris.
+    const config = apply({
+      enabled: false,
+      faviconUrl: '/favicon.ico',
+      hidePayloadBranding: true,
+      replaceBranding: true,
+    })
 
-    expect(config.globals).toBeUndefined()
+    expect(config.globals?.map((global) => global.slug)).toEqual(['admin-theme'])
     expect(config.admin).toBeUndefined()
+    // Les champs couleur ne doivent pas non plus reclamer un composant du paquet.
+    expect(JSON.stringify(config.globals)).not.toContain('@consilioweb/')
+  })
+
+  it('declare exactement les memes colonnes, active ou non', () => {
+    /** Ce que l adaptateur de base lit d un champ. */
+    const schema = (fields: unknown[]): unknown[] =>
+      (fields as Record<string, unknown>[]).map((field) => ({
+        name: field.name,
+        type: field.type,
+        defaultValue: field.defaultValue,
+        fields: field.fields ? schema(field.fields as unknown[]) : undefined,
+      }))
+    const options = { primaryColor: '#111111', borderRadius: 4, globalSlug: 'branding' }
+
+    const on = apply(options).globals![0]!
+    const off = apply({ ...options, enabled: false }).globals![0]!
+
+    expect(off.slug).toBe(on.slug)
+    expect(schema(off.fields)).toEqual(schema(on.fields))
+  })
+
+  it('dit dans le formulaire que rien n est applique', () => {
+    const [global] = apply({ enabled: false }).globals!
+
+    expect(JSON.stringify(global!.admin?.description)).toMatch(/disabled/i)
+    expect(apply().globals![0]!.admin?.description).toBeUndefined()
   })
 
   it('ne modifie pas la configuration recue par l hote', () => {

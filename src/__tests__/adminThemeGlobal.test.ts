@@ -563,3 +563,12 @@ describe('AdminTheme — access.admin de la collection fait foi', () => {
     expect(seen.calls).toHaveLength(0)
   })
 })
+
+describe('AdminTheme — preparation de Payload 4', () => {
+  // Payload 4 versionne les globals par defaut : la table des versions serait
+  // une migration pour chaque hote, et son historique suivrait la lecture
+  // publique du global.
+  it('declare ne pas etre versionne', () => {
+    expect(createAdminThemeGlobal().versions).toBe(false)
+  })
+})

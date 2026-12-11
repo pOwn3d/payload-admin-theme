@@ -111,7 +111,7 @@ register it as a component entry, as in [Manual Registration](#manual-registrati
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `enabled` | `boolean` | `true` | `false` returns the incoming config untouched — no global, no component |
+| `enabled` | `boolean` | `true` | `false` registers no component and changes nothing else in the admin. The global stays declared, so its table and content are not proposed for deletion by your next migration |
 | `globalSlug` | `string` | `'admin-theme'` | Slug of the global the plugin creates and every component reads |
 | `brandName` | `string` | `''` | Default value of the global's Brand Name field; also used for the title suffix when `hidePayloadBranding` is set |
 | `primaryColor` | `string` | `'#3B82F6'` | Default value of the Primary Color field |
@@ -415,7 +415,8 @@ export async function GET() {
     return new NextResponse('/* unauthorized */', { status: 401, headers: CSS_HEADERS })
   }
 
-  const theme = await payload.findGlobal({ slug: 'admin-theme' })
+  // Written out because Payload 4 turns the default off.
+  const theme = await payload.findGlobal({ slug: 'admin-theme', overrideAccess: true })
 
   // The client injector resolves the preset before generating anything — do the same,
   // or a saved preset is ignored and the individual color fields win.
@@ -492,7 +493,13 @@ performed by the client injector, not CSS a stylesheet can carry.
 
 ## Upgrading from 0.6.x
 
-**No schema change.**
+**No schema change** for an install running the plugin: checked with `payload migrate:create` on a
+migrated SQLite database, which finds nothing to do.
+
+**If you run with `enabled: false`**, the global is now declared anyway. A database that already has
+its table needs nothing (and the table is no longer proposed for deletion). If it never had one, your
+next `payload migrate:create` adds it: apply that migration before opening the admin. A global of your
+own using the same slug would now clash — pass another `globalSlug`.
 
 **Breaking:** a custom `access.update` is now called only for users who can open the admin panel. If
 yours let anyone else write the global — a service account in another auth collection, for instance —

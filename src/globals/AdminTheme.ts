@@ -331,6 +331,10 @@ export function createAdminThemeGlobal(
         fr: 'Parametres',
       },
     },
+    // Never versioned, said out loud because Payload 4 versions globals by
+    // default: that would owe every host a migration, and the history would
+    // be as publicly readable as the global.
+    versions: false,
     access: {
       read: pluginConfig.access?.read ?? (() => true),
       update: updateAccess(pluginConfig.access?.update),

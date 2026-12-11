@@ -18,8 +18,32 @@ import { createAdminThemeGlobal } from './globals/AdminTheme.js'
 export const adminThemePlugin =
   (pluginConfig: AdminThemePluginConfig = {}): Plugin =>
   (incomingConfig: Config): Config => {
-    // Allow disabling the plugin
-    if (pluginConfig.enabled === false) return incomingConfig
+    // Disabled: the global stays declared and only the components go. Removing
+    // it would make the host's next migration propose to drop its table, with
+    // everything saved in it.
+    if (pluginConfig.enabled === false) {
+      const global = createAdminThemeGlobal({
+        ...pluginConfig,
+        colorPickerComponent: false,
+        skipComponentInjection: true,
+      })
+      return {
+        ...incomingConfig,
+        globals: [
+          ...(incomingConfig.globals || []),
+          {
+            ...global,
+            admin: {
+              ...global.admin,
+              description: {
+                en: 'The admin theme plugin is disabled: these settings are kept but not applied',
+                fr: 'Le plugin de thème est désactivé : ces réglages sont conservés mais pas appliqués',
+              },
+            },
+          },
+        ],
+      }
+    }
 
     const config = { ...incomingConfig }
 

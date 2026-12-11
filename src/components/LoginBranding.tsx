@@ -41,6 +41,8 @@ export const LoginBranding: React.FC<{
     theme = (await payload.findGlobal({
       slug: globalSlug,
       depth: 0,
+      // Explicit: Payload 4 turns this default off, and this read has no user.
+      overrideAccess: true,
     })) as AdminThemeData
   } catch (err) {
     // The global may not exist yet (first boot, or a host that renamed it).

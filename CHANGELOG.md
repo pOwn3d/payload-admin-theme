@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`enabled: false` no longer removes the global from your config.** The next migration proposed to
+  drop its table, content included. It now only registers no component. If your database never had
+  the table (disabled since the start), your next `payload migrate:create` adds it.
+- The global is declared `versions: false` and the login page reads it with an explicit
+  `overrideAccess: true`, ahead of the Payload 4 defaults. Nothing changes on Payload 3.
 - **Custom routes are followed.** The theme is now fetched from the host's `routes.api` and the
   sidebar link points into its `routes.admin`, a Next.js `basePath` included. Both URLs were fixed
   to the defaults, so such installs got no theme and a link answering 404.

@@ -1,5 +1,9 @@
 export interface AdminThemePluginConfig {
-  /** Enable/disable the plugin (default: true) */
+  /**
+   * Enable/disable the plugin (default: true). `false` still declares the
+   * global, so that the database schema does not change, and registers no
+   * component.
+   */
   enabled?: boolean
 
   /** Global slug (default: 'admin-theme') */
