@@ -47,6 +47,7 @@ capability rather than a sandbox.
 - [Server-Side CSS Endpoint](#server-side-css-endpoint)
 - [Database and updates](#database-and-updates)
 - [Requirements](#requirements)
+- [Upgrading from 0.6.x](#upgrading-from-06x)
 - [Upgrading from 0.3.x](#upgrading-from-03x)
 - [Upgrading from 0.2.x](#upgrading-from-02x)
 - [Uninstall](#uninstall)
@@ -124,7 +125,7 @@ been saved, the stored values are what gets applied.
 | `replaceBranding` | `boolean` | `true` when `faviconUrl` is set | Assign `admin.components.graphics.Logo` / `.Icon` to the components that read `logoUrl` from the global. Graphics already declared by the host are never overwritten |
 | `skipComponentInjection` | `boolean` | `false` | Create the global only — no `afterNavLinks`, no nav link, no `beforeLogin`, no `graphics`. See [Manual Registration](#manual-registration) |
 | `colorPickerComponent` | `string \| false` | `'@consilioweb/payload-admin-theme/client#ColorPickerField'` | Custom Field component for the color fields; `false` leaves them as plain text inputs |
-| `access` | `{ read?, update? }` | read: everyone, update: admin-only | Document-level access control for the global. Each is `(args: { req }) => boolean \| Promise<boolean>`. The field-level `read` guard described in [The `admin-theme` Global](#the-admin-theme-global) applies on top of `read` and is not overridable |
+| `access` | `{ read?, update? }` | read: everyone, update: admin-only | Document-level access control for the global. Each is `(args: { req }) => boolean \| Promise<boolean>`. `update` replaces the `admin` role check only: it is never called for someone who cannot open the admin panel. The field-level `read` guard described in [The `admin-theme` Global](#the-admin-theme-global) applies on top of `read` and is not overridable |
 | `themeInjectorPath` | `string` | `'@consilioweb/payload-admin-theme/rsc#ThemeInjector'` | Override the RSC marker component path (needed with `link:` packages) |
 | `themeInjectorClientPath` | `string` | `'@consilioweb/payload-admin-theme/client#ThemeInjectorClient'` | Override the client injector path (needed with `link:` packages) |
 | `loginBrandingPath` | `string` | `'@consilioweb/payload-admin-theme/rsc#LoginBranding'` | Override the login branding component path (needed with `link:` packages) |
@@ -171,7 +172,10 @@ exposes `admin.user`, who belongs to that collection. A user collection carrying
 a `roles` field never satisfies it: pass your own `access.update` there, or nobody will be able to
 save the global.
 
-Both rules are replaceable through the `access` option.
+Both rules can be changed through the `access` option, within one limit for `update`: whatever you
+pass, the user must first be able to open the admin panel — belong to `config.admin.user` and, when
+that collection declares `access.admin`, be let in by it. Your function replaces the role check, not
+that gate: anonymous requests and accounts of other auth collections cannot write the global.
 
 **Scope: one Payload instance, one look.** `admin-theme` is a Payload *global* — a single row, read
 by every admin session of the instance. There is no per-tenant, per-site or per-user variant, and
@@ -265,12 +269,16 @@ admin page. Treat it as a developer-level capability, not as a sandbox:
 - it does **not** stop everything CSS can do. A full-page `position: fixed` overlay is valid CSS and
   is accepted. Only give the `admin` role to people you would give a deploy key to.
 
-Set a stricter guard with the `access` option if that is not the trade-off you want:
+Replace the role check with your own rule through the `access` option if that is not the trade-off
+you want. Name the collection along with the identity: another auth collection can hold an account
+with the same email address.
 
 ```ts
 adminThemePlugin({
   access: {
-    update: ({ req }) => req.user?.email === 'owner@example.com',
+    // 'users' stands for your `config.admin.user` collection.
+    update: ({ req }) =>
+      req.user?.collection === 'users' && req.user.email === 'owner@example.com',
   },
 })
 ```
@@ -476,6 +484,17 @@ performed by the client injector, not CSS a stylesheet can carry.
 | `react`, `react-dom` | `^19.0.1` | Required peers; React 18 is not supported (`@payloadcms/ui` 3.79+ needs React 19) |
 | Node | `^18.20.2 \|\| >=20.9.0` | Aligned on Payload's own `engines` |
 | Next.js | not a peer | The plugin never imports `next`; use whatever your Payload version supports (15 and 16 for Payload 3.7x+) |
+
+## Upgrading from 0.6.x
+
+**No schema change.**
+
+**Breaking:** a custom `access.update` is now called only for users who can open the admin panel. If
+yours let anyone else write the global — a service account in another auth collection, for instance —
+that request is now refused: give the caller an account in `config.admin.user`. Server code using the
+local API with `overrideAccess: true` is unaffected.
+
+Custom CSS validation also changed: see [Custom CSS](#custom-css) before your next save.
 
 ## Upgrading from 0.3.x
 

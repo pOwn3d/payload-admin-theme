@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING — a custom `access.update` no longer replaces the whole check.** It replaces the `admin`
+  role check only: the user must first be able to open the admin panel (`config.admin.user`, and that
+  collection's `access.admin` when declared). A rule that let anyone else write the global — an
+  account of another auth collection, an anonymous request — is now refused. No schema change.
+- The README example of a custom `access.update` checks the user's collection as well as the email
+  address. If you copied the earlier one, add that check.
 - **Custom CSS validation is stricter.** The listed constructs are now looked for in the value as
   written as well as with comments removed, so one mentioned in a comment or a string is refused.
   If a stored stylesheet does that, reword it before the next save of the global.

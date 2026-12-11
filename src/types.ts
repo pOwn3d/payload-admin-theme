@@ -96,7 +96,9 @@ export interface AdminThemePluginConfig {
 
   /**
    * Custom access control for the AdminTheme global.
-   * Allows overriding the default update access (admin role only).
+   * `update` replaces the default `admin` role check. It is only called for a
+   * user who can open the admin panel (`config.admin.user` and that collection's
+   * `access.admin`); everyone else is refused before it runs.
    */
   access?: {
     read?: (args: { req: any }) => boolean | Promise<boolean>

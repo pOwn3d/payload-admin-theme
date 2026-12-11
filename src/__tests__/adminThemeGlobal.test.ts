@@ -105,11 +105,32 @@ describe('AdminTheme — qui peut retheming l admin', () => {
     expect(canUpdate({ roles: ['editor'] }, { adminUserSlug: null })).toBe(false)
   })
 
-  it('cede la place a la regle d acces fournie par l hote', () => {
+  it('remplace le controle du role par la regle fournie par l hote', async () => {
     const pluginConfig: AdminThemePluginConfig = { access: { update: () => true } }
 
-    expect(canUpdate(adminUser({ role: 'editor' }), { pluginConfig })).toBe(true)
-    expect(canUpdate(null, { pluginConfig })).toBe(true)
+    expect(await canUpdate(adminUser({ role: 'editor' }), { pluginConfig })).toBe(true)
+  })
+
+  it('laisse la regle de l hote refuser un administrateur', async () => {
+    const pluginConfig: AdminThemePluginConfig = { access: { update: () => false } }
+
+    expect(await canUpdate(adminUser({ role: 'admin' }), { pluginConfig })).toBe(false)
+  })
+
+  it('n ouvre pas l ecriture hors du panneau admin, meme avec une regle permissive', async () => {
+    const calls: unknown[] = []
+    const pluginConfig: AdminThemePluginConfig = {
+      access: {
+        update: (args) => {
+          calls.push(args)
+          return true
+        },
+      },
+    }
+
+    expect(await canUpdate(null, { pluginConfig })).toBe(false)
+    expect(await canUpdate({ collection: 'customers', role: 'admin' }, { pluginConfig })).toBe(false)
+    expect(calls).toHaveLength(0)
   })
 
   it('laisse le theme lisible sans authentification', () => {
@@ -509,6 +530,18 @@ describe('AdminTheme — access.admin de la collection fait foi', () => {
 
     expect(await updateWith(denied)).toBe(false)
     expect(await updateWith(allowed)).toBe(true)
+  })
+
+  it('applique access.admin avant la regle d ecriture de l hote', async () => {
+    const global = createAdminThemeGlobal({ access: { update: () => true } })
+    const update = async (allowed: boolean | Promise<boolean>) =>
+      global.access!.update!({
+        req: reqWith({ collection: 'users' }, { adminAccess: { users: () => allowed } }),
+      } as unknown as AccessArgs)
+
+    expect(await update(false)).toBe(false)
+    expect(await update(Promise.resolve(false))).toBe(false)
+    expect(await update(true)).toBe(true)
   })
 
   it('n interroge pas access.admin pour un compte sans role admin', async () => {

@@ -207,10 +207,9 @@ function validateUrl(value: string | null | undefined): string | true {
  *     remote stylesheet into an authenticated page on every load. The nine
  *     patterns above are exactly the constructs that can reach the network or
  *     execute, and they are matched on text read the way the CSS preprocessor
- *     reads it (see `validateCSS`). And `access.update` is a *replaceable* option
- *     (`pluginConfig.access?.update` below): a host that widens it — the README
- *     documents doing exactly that — is left with this filter as the only
- *     remaining layer. Removing it would be a strict regression.
+ *     reads it (see `validateCSS`). And the role check of `access.update` is *replaceable*
+ *     (`updateAccess` below): a host rule can open the field to any admin-panel
+ *     account, which leaves this filter as the only remaining layer. Removing it would be a strict regression.
  *
  * (b) REPLACING IT WITH A POSTCSS ALLOWLIST. Two costs, no demonstrated gain.
  *     `validate` runs on the server at write time, so postcss would have to
@@ -241,6 +240,24 @@ function validateCSS(value: string | null | undefined): string | true {
   return true
 }
 
+/**
+ * Document-level `update` rule.
+ *
+ * `canOpenAdminPanel` always applies: writing the stylesheet must never be open
+ * to someone the field `read` guard would turn away. A host rule therefore
+ * replaces the `admin` role check only, and is not called for anyone else.
+ */
+function updateAccess(
+  hostRule: NonNullable<AdminThemePluginConfig['access']>['update'],
+): NonNullable<NonNullable<GlobalConfig['access']>['update']> {
+  if (hostRule) {
+    return async (args) => (await canOpenAdminPanel(args.req)) && hostRule(args)
+  }
+  // The role check runs first: it is sync and free, and it keeps a
+  // host-supplied `access.admin` off the path for callers rejected anyway.
+  return ({ req }) => (hasAdminRole(req.user) ? canOpenAdminPanel(req) : false)
+}
+
 export function createAdminThemeGlobal(
   pluginConfig: AdminThemePluginConfig = {},
 ): GlobalConfig {
@@ -266,15 +283,7 @@ export function createAdminThemeGlobal(
     },
     access: {
       read: pluginConfig.access?.read ?? (() => true),
-      update: pluginConfig.access?.update ?? (({ req }) => {
-        // Same gate as the field-level `read` above, on purpose: writing the
-        // stylesheet must never be open to someone the read guard would turn
-        // away. The role check runs first — it is sync and free, and it keeps
-        // a host-supplied `access.admin` off the path for callers who are
-        // rejected anyway.
-        if (!hasAdminRole(req.user)) return false
-        return canOpenAdminPanel(req)
-      }),
+      update: updateAccess(pluginConfig.access?.update),
     },
     fields: [
       {
